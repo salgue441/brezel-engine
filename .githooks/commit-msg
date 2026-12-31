@@ -1,0 +1,16 @@
+#!/bin/sh
+# Rejects commit messages that carry AI attribution, and enforces a short subject line.
+# Enable once per clone with: git config core.hooksPath .githooks
+
+msg_file="$1"
+
+if grep -qiE 'claude|anthropic|co-authored-by:.*(noreply@anthropic|\bai\b)|generated (with|by).*(ai|claude)' "$msg_file"; then
+    echo "commit-msg: AI attribution is not allowed in commit messages." >&2
+    exit 1
+fi
+
+subject=$(head -n 1 "$msg_file")
+if [ "${#subject}" -gt 72 ]; then
+    echo "commit-msg: subject is ${#subject} characters; keep it at 72 or fewer." >&2
+    exit 1
+fi
