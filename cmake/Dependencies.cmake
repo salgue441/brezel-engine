@@ -3,6 +3,9 @@
 include(FetchContent)
 set(FETCHCONTENT_QUIET OFF)
 
+# CMake 4 refuses projects declaring a minimum below 3.5 (doctest does); allow them.
+set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
+
 # SDL3: window, input, events.
 set(SDL_SHARED OFF CACHE BOOL "" FORCE)
 set(SDL_STATIC ON CACHE BOOL "" FORCE)
