@@ -3,8 +3,8 @@
 The roadmap's milestones broken into steps small enough to finish and commit one at a time. Status is updated as work lands. `[x]` done, `[~]` in progress, `[ ]` not started.
 
 ## M0: Foundation
-- [ ] 0.1 Repo skeleton: CMake (C++23), presets, `.clang-format`, `.gitignore`, LICENSE, README
-- [ ] 0.2 `core`: assert, logging, error type (`std::expected`), types and handles, arena allocator, tests
+- [x] 0.1 Repo skeleton: CMake (C++23), presets, `.clang-format`, `.gitignore`, LICENSE, README
+- [x] 0.2 `core`: assert, logging, error type (`std::expected`), types and handles, arena allocator, tests
 - [ ] 0.3 `platform`: SDL3 window, event pump, keyboard and mouse state, high-resolution timer
 - [ ] 0.4 `sandbox` app: opens a window, logs events, clean shutdown
 - [ ] 0.5 CI: Windows (MSVC), Linux (Clang, GCC), build and test
