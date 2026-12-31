@@ -4,7 +4,7 @@ Status: accepted (draft stage, revisit freely before M2).
 
 ## Decision
 
-- **Language:** C++23. Compilers: MSVC 19.40+, GCC 14+, Clang 18+.
+- **Language:** C++23. Compilers: MSVC 19.40+, GCC 14+, Clang 18+ (with libc++; Clang 18 with libstdc++ lacks `std::expected`, so use Clang 19+ there).
 - **Errors:** recoverable failures are returned as `std::expected<T, Error>` (`brezel::Result<T>`). Engine code does not throw. Exceptions are *not* disabled at the compiler level, because the standard library can throw (`std::format`, allocation) and disabling them makes that undefined on some toolchains; the rule is a code-review rule, not a compiler switch.
 - **Assertions:** `BREZEL_VERIFY` is always on, `BREZEL_ASSERT` only in debug builds. Both log and abort.
 - **Long-lived references** to engine objects are generational handles, not pointers.

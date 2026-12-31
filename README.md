@@ -10,7 +10,7 @@ A modern C++23 3D engine with an editor, built around a **demo mode** that shows
 
 ## Building
 
-Requirements: CMake 3.28+, Ninja, a C++23 compiler (MSVC 19.40+, GCC 14+, Clang 18+), and git (dependencies are fetched at configure time).
+Requirements: CMake 3.28+, Ninja, a C++23 compiler (MSVC 19.40+, GCC 14+, or Clang 18+ with libc++; Clang with libstdc++ needs Clang 19+), and git (dependencies are fetched at configure time).
 
 ```
 cmake --preset dev-debug
