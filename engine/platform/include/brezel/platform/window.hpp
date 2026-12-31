@@ -1,0 +1,79 @@
+#pragma once
+
+#include "brezel/core/error.hpp"
+#include "brezel/core/types.hpp"
+
+#include <memory>
+#include <string>
+#include <variant>
+#include <vector>
+
+struct SDL_Window;
+
+namespace brezel {
+
+struct WindowDesc {
+    std::string title = "Brezel";
+    i32 width = 1280;
+    i32 height = 720;
+    bool resizable = true;
+};
+
+namespace event {
+struct CloseRequested {};
+struct Resized {
+    i32 width; // pixels, not logical points
+    i32 height;
+};
+struct KeyDown {
+    u32 key; // SDL keycode
+    bool repeat;
+};
+struct KeyUp {
+    u32 key;
+};
+struct MouseMove {
+    float x, y;
+    float dx, dy;
+};
+struct MouseButton {
+    u8 button; // 1 left, 2 middle, 3 right
+    bool pressed;
+};
+struct MouseWheel {
+    float x, y;
+};
+} // namespace event
+
+using Event = std::variant<event::CloseRequested, event::Resized, event::KeyDown, event::KeyUp, event::MouseMove,
+                           event::MouseButton, event::MouseWheel>;
+
+// An OS window. Creating the first one initialises the video subsystem; the last one to be destroyed shuts it down.
+class Window {
+public:
+    static Result<Window> create(const WindowDesc& desc);
+
+    Window(Window&&) noexcept;
+    Window& operator=(Window&&) noexcept;
+    Window(const Window&) = delete;
+    Window& operator=(const Window&) = delete;
+    ~Window();
+
+    // Drains the OS event queue. Events for any window are returned; with one window that is all of them.
+    std::vector<Event> poll_events();
+
+    // Size of the drawable area in pixels (differs from logical size on high-DPI displays).
+    void pixel_size(i32& width, i32& height) const;
+    float content_scale() const;
+
+    void set_title(const std::string& title);
+    SDL_Window* native() const { return window_; }
+
+private:
+    explicit Window(SDL_Window* window) : window_(window) {}
+    void destroy();
+
+    SDL_Window* window_ = nullptr;
+};
+
+} // namespace brezel

@@ -10,12 +10,14 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 list(APPEND CMAKE_MODULE_PATH ${CMAKE_SOURCE_DIR}/cmake)
 
 option(BREZEL_BUILD_TESTS "Build unit tests" ON)
+option(BREZEL_BUILD_APPS "Build applications (sandbox)" ON)
 option(BREZEL_WARNINGS_AS_ERRORS "Treat warnings as errors" ON)
 
 include(BrezelWarnings)
 include(Dependencies)
 
 add_subdirectory(engine/core)
+add_subdirectory(engine/platform)
 
 
 if(BREZEL_BUILD_TESTS)
