@@ -19,6 +19,9 @@ include(Dependencies)
 add_subdirectory(engine/core)
 add_subdirectory(engine/platform)
 
+if(BREZEL_BUILD_APPS)
+    add_subdirectory(apps/sandbox)
+endif()
 
 if(BREZEL_BUILD_TESTS)
     enable_testing()
