@@ -1,0 +1,50 @@
+name: ci
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: windows-msvc, os: windows-latest, cc: cl, cxx: cl }
+          - { name: linux-gcc, os: ubuntu-latest, cc: gcc-14, cxx: g++-14 }
+          - { name: linux-clang, os: ubuntu-latest, cc: clang-18, cxx: clang++-18, flags: "-stdlib=libc++" }
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build ${{ matrix.cc }} \
+            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxfixes-dev libxss-dev \
+            libxkbcommon-dev libwayland-dev libdrm-dev libgbm-dev libasound2-dev libpulse-dev \
+            libudev-dev libdbus-1-dev libgl1-mesa-dev libegl1-mesa-dev
+          if [ "${{ matrix.cxx }}" = "g++-14" ]; then sudo apt-get install -y g++-14; fi
+          if [ "${{ matrix.cxx }}" = "clang++-18" ]; then sudo apt-get install -y libc++-18-dev libc++abi-18-dev libunwind-18-dev; fi
+
+      - name: Set up MSVC
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Configure
+        run: cmake --preset dev-release
+        env:
+          CC: ${{ matrix.cc }}
+          CXX: ${{ matrix.cxx }}
+          # Clang 18 needs libc++: libstdc++ gates std::expected on a concepts level Clang 18 does not report.
+          CXXFLAGS: ${{ matrix.flags }}
+          LDFLAGS: ${{ matrix.flags }}
+
+      - name: Build
+        run: cmake --build --preset dev-release
+
+      - name: Test
+        run: ctest --preset dev-release

@@ -1,0 +1,53 @@
+# Brezel Engine: implementation steps
+
+The roadmap's milestones broken into steps small enough to finish and commit one at a time. Status is updated as work lands. `[x]` done, `[~]` in progress, `[ ]` not started.
+
+## M0: Foundation
+- [x] 0.1 Repo skeleton: CMake (C++23), presets, `.clang-format`, `.gitignore`, LICENSE, README
+- [x] 0.2 `core`: assert, logging, error type (`std::expected`), types and handles, arena allocator, tests
+- [x] 0.3 `platform`: SDL3 window, event pump, keyboard and mouse state, high-resolution timer
+- [x] 0.4 `sandbox` app: opens a window, logs events, clean shutdown
+- [x] 0.5 CI: Windows (MSVC), Linux (Clang, GCC), build and test
+- [x] 0.6 ADR-001 (conventions) and ADR-002 (build and dependency management)
+- [x] 0.7 Git workflow (`docs/workflow.md`) and commit-msg hook
+
+## M1: First pixels
+- [ ] 1.1 RHI: Vulkan instance, device, queues, validation layers
+- [ ] 1.2 Swapchain, frame loop, clear colour, resize handling
+- [ ] 1.3 Buffers, images, VMA, upload path
+- [ ] 1.4 DXC shader build step and shader hot reload
+- [ ] 1.5 Triangle, then indexed mesh with depth buffer (reverse-Z)
+- [ ] 1.6 glTF loading (fastgltf), basic lit material, fly camera
+- [ ] 1.7 UI U0: ImGui docking with stock backend, theme tokens, custom font and icons, frame-time panel
+
+## M2: World and editor shell
+- [ ] 2.1 Job system
+- [ ] 2.2 Reflection (macros) and serialisation (text)
+- [ ] 2.3 `World` (EnTT), transforms and hierarchy
+- [ ] 2.4 Scene save and load
+- [ ] 2.5 Editor app: dock layout, viewport host, hierarchy, inspector, console
+- [ ] 2.6 Gizmos, GPU picking, undo and redo
+- [ ] 2.7 UI U1 to U3: `brezel::ui` widgets, property grid, workspaces
+
+## M3: Assets and lighting core
+- [ ] 3.1 Asset manager, UUIDs, `.meta`, file watching
+- [ ] 3.2 Render graph
+- [ ] 3.3 Clustered Forward+ and PBR
+- [ ] 3.4 Lights and cascaded shadow maps
+- [ ] 3.5 IBL and HDR pipeline (tonemap, bloom, FXAA)
+- [ ] 3.6 Asset browser, drag and drop, material files, debug views
+
+## M4: Play mode and physics v1
+- [ ] 4.1 Play-in-editor (world copy), fixed timestep with interpolation
+- [ ] 4.2 `PhysicsWorld` interface and Jolt backend
+- [ ] 4.3 Rigid body, collider and joint components, transform sync
+- [ ] 4.4 Debug draw, time controls, grab and shoot
+
+## M5: Demo mode v1
+- [ ] 5.1 Demo manifest, launcher, camera bookmarks
+- [ ] 5.2 Reflection-generated demo panels, presets, capture
+- [ ] 5.3 First demos: stacking tower, pyramid, material gallery, lighting playground
+- [ ] 5.4 Native game module with hot reload
+
+## M6 to M9
+Own physics solver, advanced lighting, scripting and animation, packaging and polish: see `roadmap.md`. Each gets broken into steps when the previous milestone closes.
