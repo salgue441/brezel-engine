@@ -28,7 +28,7 @@ jobs:
             libxkbcommon-dev libwayland-dev libdrm-dev libgbm-dev libasound2-dev libpulse-dev \
             libudev-dev libdbus-1-dev libgl1-mesa-dev libegl1-mesa-dev
           if [ "${{ matrix.cxx }}" = "g++-14" ]; then sudo apt-get install -y g++-14; fi
-          if [ "${{ matrix.cxx }}" = "clang++-18" ]; then sudo apt-get install -y libc++-18-dev libc++abi-18-dev; fi
+          if [ "${{ matrix.cxx }}" = "clang++-18" ]; then sudo apt-get install -y libc++-18-dev libc++abi-18-dev libunwind-18-dev; fi
 
       - name: Set up MSVC
         if: runner.os == 'Windows'
