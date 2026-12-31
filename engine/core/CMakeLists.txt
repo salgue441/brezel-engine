@@ -1,0 +1,8 @@
+add_library(brezel_core
+    src/log.cpp
+    src/arena.cpp
+    src/assert.cpp)
+add_library(brezel::core ALIAS brezel_core)
+target_include_directories(brezel_core PUBLIC include)
+target_compile_features(brezel_core PUBLIC cxx_std_23)
+brezel_target_warnings(brezel_core)
