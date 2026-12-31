@@ -7,7 +7,7 @@ The roadmap's milestones broken into steps small enough to finish and commit one
 - [x] 0.2 `core`: assert, logging, error type (`std::expected`), types and handles, arena allocator, tests
 - [x] 0.3 `platform`: SDL3 window, event pump, keyboard and mouse state, high-resolution timer
 - [x] 0.4 `sandbox` app: opens a window, logs events, clean shutdown
-- [~] 0.5 CI: Windows (MSVC), Linux (Clang, GCC), build and test. Workflow written; not yet run on GitHub
+- [x] 0.5 CI: Windows (MSVC), Linux (Clang, GCC), build and test
 - [x] 0.6 ADR-001 (conventions) and ADR-002 (build and dependency management)
 - [x] 0.7 Git workflow (`docs/workflow.md`) and commit-msg hook
 
