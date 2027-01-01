@@ -62,6 +62,10 @@ public:
     void begin_rendering(const FrameTarget& target, const std::array<float, 4>& rgba) const;
     void end_rendering(const FrameTarget& target) const;
 
+    // A second pass over the same frame for UI: keeps what is already drawn, has no depth buffer. Call after
+    // end_rendering() of the scene pass; finish with end_rendering().
+    void begin_overlay(const FrameTarget& target) const;
+
     // Records the transition to present, submits and presents. Must follow a successful begin_frame().
     void end_frame();
 
@@ -71,6 +75,7 @@ public:
 
     VkFormat format() const { return format_; }
     VkExtent2D extent() const { return extent_; }
+    u32 image_count() const { return static_cast<u32>(images_.size()); }
 
 private:
     Swapchain(const Context& context, const Window& window, bool vsync)
