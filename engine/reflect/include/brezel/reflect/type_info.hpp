@@ -5,6 +5,7 @@
 
 #include <glm/gtc/quaternion.hpp>
 
+#include <cstring>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -66,7 +67,41 @@ struct ArrayInfo {
     usize (*size)(const void* array) = nullptr;
     void (*resize)(void* array, usize count) = nullptr;
     void* (*at)(void* array, usize index) = nullptr;
+    void (*erase)(void* array, usize index) = nullptr;
 };
+
+// The number stored in an enum value, whatever its underlying type, and the reverse. Assumes little endian.
+inline i64 enum_get(const TypeDesc& desc, const void* value) {
+    switch (desc.enum_size) {
+    case 1: return desc.enum_signed ? i64{*static_cast<const i8*>(value)} : i64{*static_cast<const u8*>(value)};
+    case 2: {
+        if (desc.enum_signed) {
+            i16 s;
+            std::memcpy(&s, value, 2);
+            return s;
+        }
+        u16 u;
+        std::memcpy(&u, value, 2);
+        return u;
+    }
+    case 4: {
+        if (desc.enum_signed) {
+            i32 s;
+            std::memcpy(&s, value, 4);
+            return s;
+        }
+        u32 u;
+        std::memcpy(&u, value, 4);
+        return u;
+    }
+    default: {
+        i64 v;
+        std::memcpy(&v, value, 8);
+        return v;
+    }
+    }
+}
+inline void enum_set(const TypeDesc& desc, void* value, i64 v) { std::memcpy(value, &v, desc.enum_size); }
 
 struct FieldInfo {
     std::string name;
@@ -177,6 +212,10 @@ template <class V> ArrayInfo make_array_info() {
     a.size = [](const void* array) { return static_cast<const V*>(array)->size(); };
     a.resize = [](void* array, usize count) { static_cast<V*>(array)->resize(count); };
     a.at = [](void* array, usize index) -> void* { return &(*static_cast<V*>(array))[index]; };
+    a.erase = [](void* array, usize index) {
+        auto& v = *static_cast<V*>(array);
+        v.erase(v.begin() + static_cast<std::ptrdiff_t>(index));
+    };
     return a;
 }
 

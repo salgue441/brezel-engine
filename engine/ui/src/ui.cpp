@@ -9,6 +9,7 @@
 #include <backends/imgui_impl_sdl3.h>
 #include <backends/imgui_impl_vulkan.h>
 #include <imgui.h>
+#include <imgui_internal.h> // DockBuilder: the first-run layout
 
 #include <algorithm>
 #include <format>
@@ -40,7 +41,12 @@ void load_fonts(const std::filesystem::path& dir) {
         io.Fonts->AddFontDefault();
         return;
     }
-    io.Fonts->AddFontFromFileTTF(text_font.string().c_str());
+    // Inter has glyphs of its own in the private-use area, where Phosphor keeps its icons. The first font that has a
+    // glyph wins, so keep that range out of Inter or some icons come out as stray letters and arrows.
+    static const ImWchar private_use[] = {0xE000, 0xF8FF, 0};
+    ImFontConfig text;
+    text.GlyphExcludeRanges = private_use;
+    io.Fonts->AddFontFromFileTTF(text_font.string().c_str(), 0.0f, &text);
     if (std::filesystem::exists(icon_font)) {
         ImFontConfig merge;
         merge.MergeMode = true;
@@ -57,6 +63,8 @@ Result<std::unique_ptr<Ui>> Ui::create(Window& window, const rhi::Context& conte
     ui->window_ = &window;
     ui->color_format_ = swapchain.format();
     ui->layout_file_ = desc.layout_file.string();
+    ui->default_layout_ = desc.default_layout;
+    ui->apply_default_layout_ = !std::filesystem::exists(desc.layout_file);
 
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
@@ -101,6 +109,16 @@ Result<std::unique_ptr<Ui>> Ui::create(Window& window, const rhi::Context& conte
         return fail("ImGui Vulkan backend failed to initialise");
     }
 
+    VkSamplerCreateInfo sampler{VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO};
+    sampler.magFilter = VK_FILTER_LINEAR;
+    sampler.minFilter = VK_FILTER_LINEAR;
+    sampler.addressModeU = sampler.addressModeV = sampler.addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+    ui->device_ = context.device();
+    if (vkCreateSampler(ui->device_, &sampler, nullptr, &ui->sampler_) != VK_SUCCESS) {
+        ui->backends_ready_ = true; // the destructor tears the backends down
+        return fail("could not create the UI texture sampler");
+    }
+
     ui->backends_ready_ = true;
     BREZEL_INFO("ui", "ImGui {} (docking) ready", IMGUI_VERSION);
     return ui;
@@ -109,16 +127,53 @@ Result<std::unique_ptr<Ui>> Ui::create(Window& window, const rhi::Context& conte
 Ui::~Ui() {
     if (!backends_ready_) return;
     window_->set_raw_event_hook(nullptr, nullptr);
+    vkDeviceWaitIdle(device_); // textures and the sampler may still be in use by the last frame
     ImGui_ImplVulkan_Shutdown();
+    if (sampler_ != VK_NULL_HANDLE) vkDestroySampler(device_, sampler_, nullptr);
     ImGui_ImplSDL3_Shutdown();
     ImGui::DestroyContext();
+}
+
+Ui::TextureId Ui::add_texture(VkImageView view) {
+    const VkDescriptorSet set = ImGui_ImplVulkan_AddTexture(sampler_, view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+    return static_cast<TextureId>(reinterpret_cast<std::uintptr_t>(set));
+}
+
+void Ui::remove_texture(TextureId id) {
+    if (id != 0) ImGui_ImplVulkan_RemoveTexture(reinterpret_cast<VkDescriptorSet>(static_cast<std::uintptr_t>(id)));
 }
 
 void Ui::begin_frame() {
     ImGui_ImplVulkan_NewFrame();
     ImGui_ImplSDL3_NewFrame();
     ImGui::NewFrame();
-    ImGui::DockSpaceOverViewport(0, ImGui::GetMainViewport(), ImGuiDockNodeFlags_PassthruCentralNode);
+    const ImGuiID dockspace = ImGui::DockSpaceOverViewport(0, ImGui::GetMainViewport(), ImGuiDockNodeFlags_PassthruCentralNode);
+
+    if (apply_default_layout_) {
+        apply_default_layout_ = false;
+        const DefaultLayout& layout = default_layout_;
+        ImGui::DockBuilderRemoveNode(dockspace);
+        ImGui::DockBuilderAddNode(dockspace, ImGuiDockNodeFlags_DockSpace);
+        ImGui::DockBuilderSetNodeSize(dockspace, ImGui::GetMainViewport()->WorkSize);
+
+        ImGuiID centre = dockspace;
+        const ImGuiID left = ImGui::DockBuilderSplitNode(centre, ImGuiDir_Left, layout.side_fraction, nullptr, &centre);
+        const ImGuiID right = ImGui::DockBuilderSplitNode(centre, ImGuiDir_Right, layout.side_fraction, nullptr, &centre);
+        const ImGuiID bottom = ImGui::DockBuilderSplitNode(centre, ImGuiDir_Down, layout.bottom_fraction, nullptr, &centre);
+        for (const auto& id : layout.left) ImGui::DockBuilderDockWindow(id.c_str(), left);
+        for (const auto& id : layout.right) ImGui::DockBuilderDockWindow(id.c_str(), right);
+        for (const auto& id : layout.bottom) ImGui::DockBuilderDockWindow(id.c_str(), bottom);
+        for (const auto& id : layout.centre) ImGui::DockBuilderDockWindow(id.c_str(), centre);
+        ImGui::DockBuilderFinish(dockspace);
+
+        // Windows share a node as tabs; make the first one listed the tab that starts active.
+        const std::pair<ImGuiID, const std::vector<std::string>*> regions[] = {
+            {left, &layout.left}, {right, &layout.right}, {bottom, &layout.bottom}, {centre, &layout.centre}};
+        for (const auto& [node_id, ids] : regions) {
+            if (ids->empty()) continue;
+            if (ImGuiDockNode* node = ImGui::DockBuilderGetNode(node_id)) node->SelectedTabId = ImHashStr(ids->front().c_str());
+        }
+    }
 }
 
 void Ui::render(const rhi::FrameTarget& target) {
@@ -128,6 +183,7 @@ void Ui::render(const rhi::FrameTarget& target) {
 
 bool Ui::wants_mouse() const { return ImGui::GetIO().WantCaptureMouse; }
 bool Ui::wants_keyboard() const { return ImGui::GetIO().WantCaptureKeyboard; }
+bool Ui::wants_text_input() const { return ImGui::GetIO().WantTextInput; }
 
 void show_performance_panel(const FrameHistory& history, std::string_view gpu_name) {
     const std::string title = std::string(icon::gauge) + "  Performance###performance";

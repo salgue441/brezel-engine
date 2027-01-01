@@ -26,9 +26,11 @@ add_subdirectory(engine/scene)
 add_subdirectory(engine/world)
 add_subdirectory(engine/assets)
 add_subdirectory(engine/ui)
+add_subdirectory(engine/editor)
 
 if(BREZEL_BUILD_APPS)
     add_subdirectory(apps/sandbox)
+    add_subdirectory(apps/editor)
 endif()
 
 if(BREZEL_BUILD_TESTS)

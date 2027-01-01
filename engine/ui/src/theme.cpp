@@ -22,7 +22,11 @@ ImVec4 colour(u32 rgb, bool linear, float alpha = 1.0f) {
     return {r, g, b, alpha};
 }
 
+Palette g_palette;
+
 } // namespace
+
+const Palette& palette() { return g_palette; }
 
 void apply_theme(const Theme& t, bool srgb_target, float dpi_scale) {
     ImGuiStyle& style = ImGui::GetStyle();
@@ -58,7 +62,19 @@ void apply_theme(const Theme& t, bool srgb_target, float dpi_scale) {
     style.FontScaleDpi = dpi_scale;
 
     const bool lin = srgb_target;
-    auto set = [&](ImGuiCol slot, u32 rgb, float alpha = 1.0f) { style.Colors[slot] = colour(rgb, lin, alpha); };
+    auto store = [&](float (&out)[4], u32 rgb) {
+        const ImVec4 c = colour(rgb, lin);
+        out[0] = c.x;
+        out[1] = c.y;
+        out[2] = c.z;
+        out[3] = c.w;
+    };
+    store(g_palette.success, t.success);
+    store(g_palette.warning, t.warning);
+    store(g_palette.danger, t.danger);
+    store(g_palette.accent, t.accent);
+    store(g_palette.text_dim, t.text_dim);
+    auto set =[&](ImGuiCol slot, u32 rgb, float alpha = 1.0f) { style.Colors[slot] = colour(rgb, lin, alpha); };
 
     set(ImGuiCol_Text, t.text);
     set(ImGuiCol_TextDisabled, t.text_disabled);

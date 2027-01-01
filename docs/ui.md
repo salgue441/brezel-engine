@@ -7,6 +7,7 @@ Status: draft 0.2. **Dear ImGui (docking branch) is the foundation; the look, wi
 - Use ImGui for what it is good at: immediate-mode ergonomics, text input, docking, input routing, and a huge amount of solved edge cases.
 - Replace what makes it look like ImGui: the default style, fonts, widgets, window chrome, spacing, motion and icons.
 - Hide ImGui behind our own thin layer, `brezel::ui`. **Editor code never calls `ImGui::` directly**; it calls `ui::` wrappers. That keeps the look in one place and keeps the door open to replacing the internals later if we ever outgrow ImGui.
+  - *Where this stands (step 2.5):* the editor panels in `engine/editor` (hierarchy, inspector, console, viewport) still call ImGui directly, because the wrappers do not exist yet. Moving the reusable parts (property rows, tree rows, buttons) into `brezel::ui` is step 2.7; until then `engine/editor` is the only place outside `engine/ui` allowed to include `imgui.h`.
 
 The UI serves the editor and the demo-mode panels and HUD. In-game UI for shipped games is not a goal of this layer (see section 11).
 

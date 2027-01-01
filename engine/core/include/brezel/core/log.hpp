@@ -11,6 +11,12 @@ enum class LogLevel { trace, info, warn, error };
 // Writes one line to stderr: "[level] [category] message".
 void log_write(LogLevel level, std::string_view category, std::string_view message);
 
+// An extra destination for log lines (the editor console). Called for every line that passes the level filter, from
+// whichever thread logged, one call at a time. It must not log. Pass nullptr to remove it; once that returns, the
+// sink is no longer running.
+using LogSink = void (*)(LogLevel level, std::string_view category, std::string_view message, void* user);
+void set_log_sink(LogSink sink, void* user);
+
 void set_log_level(LogLevel minimum);
 LogLevel log_level();
 

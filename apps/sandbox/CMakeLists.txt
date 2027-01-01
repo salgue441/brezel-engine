@@ -4,4 +4,5 @@ target_link_libraries(sandbox PRIVATE brezel::platform brezel::rhi brezel::scene
 target_compile_definitions(sandbox PRIVATE
     BREZEL_SHADER_DIR="${CMAKE_SOURCE_DIR}/assets/shaders"
     BREZEL_ASSET_DIR="${CMAKE_SOURCE_DIR}/assets")
+target_include_directories(sandbox PRIVATE ${CMAKE_SOURCE_DIR}/apps)
 brezel_target_warnings(sandbox)
