@@ -50,3 +50,28 @@ FetchContent_Declare(vma
 FetchContent_MakeAvailable(vma)
 
 FetchContent_MakeAvailable(SDL3)
+
+# DXC compiles HLSL to SPIR-V. The copy in the Windows SDK is built without SPIR-V output, so fetch the official
+# release. Without it the engine still builds; shaders simply cannot be compiled (set BREZEL_DXC at run time instead).
+option(BREZEL_FETCH_DXC "Download the official DXC release for HLSL to SPIR-V compilation" ON)
+set(BREZEL_DXC "" CACHE FILEPATH "Path to a SPIR-V-capable dxc executable (overrides the download)")
+if(NOT BREZEL_DXC AND BREZEL_FETCH_DXC)
+    if(WIN32)
+        set(_dxc_url https://github.com/microsoft/DirectXShaderCompiler/releases/download/v1.10.2611/dxc_2026_11_26.zip)
+    elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        set(_dxc_url https://github.com/microsoft/DirectXShaderCompiler/releases/download/v1.10.2611/linux_dxc_2026_11_25.x86_x64.tar.gz)
+    endif()
+    if(_dxc_url)
+        FetchContent_Declare(dxc URL ${_dxc_url} DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
+        FetchContent_MakeAvailable(dxc)
+        find_program(_brezel_dxc_found dxc HINTS ${dxc_SOURCE_DIR}/bin/x64 ${dxc_SOURCE_DIR}/bin NO_DEFAULT_PATH)
+        if(_brezel_dxc_found)
+            set(BREZEL_DXC "${_brezel_dxc_found}" CACHE FILEPATH "" FORCE)
+        endif()
+    endif()
+endif()
+if(BREZEL_DXC)
+    message(STATUS "DXC: ${BREZEL_DXC}")
+else()
+    message(STATUS "DXC: not available, shaders cannot be compiled")
+endif()
