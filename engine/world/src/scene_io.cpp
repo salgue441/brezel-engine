@@ -34,7 +34,7 @@ ComponentRegistry default_components() {
     return registry;
 }
 
-json world_to_json(const World& world, const ComponentRegistry& components) {
+std::vector<Entity> save_order(const World& world) {
     // Pre-order walk, children in their order, so a parent always comes before its children.
     std::vector<Entity> order;
     std::vector<Entity> stack;
@@ -47,6 +47,11 @@ json world_to_json(const World& world, const ComponentRegistry& components) {
         const auto kids = world.children(e);
         stack.insert(stack.end(), kids.rbegin(), kids.rend());
     }
+    return order;
+}
+
+json world_to_json(const World& world, const ComponentRegistry& components) {
+    const std::vector<Entity> order = save_order(world);
 
     std::unordered_map<Entity, usize> index;
     for (usize i = 0; i < order.size(); ++i) index[order[i]] = i;

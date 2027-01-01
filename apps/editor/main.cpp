@@ -254,6 +254,13 @@ int main(int argc, char** argv) {
             continue;
         }
 
+        // Undo and redo run before any panel draws, so panels never hold entities the restore just replaced.
+        if (!ui.wants_text_input() && input.down(Key::LeftCtrl)) {
+            if (input.pressed(Key::Z)) editor.undo();
+            else if (input.pressed(Key::Y)) editor.redo();
+        }
+        editor.tick(dt, input.down(MouseButton::Left));
+
         ui.begin_frame();
         editor::draw_menu_bar(editor);
         editor::draw_hierarchy(editor);

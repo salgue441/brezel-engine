@@ -17,6 +17,10 @@
 
 namespace brezel {
 
+// The entities in the order a scene file lists them (parents first, siblings in order). Loading a saved scene creates
+// its entities in this same order, so an index into it survives a save and load.
+std::vector<Entity> save_order(const World& world);
+
 nlohmann::json world_to_json(const World& world, const ComponentRegistry& components);
 std::string save_world(const World& world, const ComponentRegistry& components, int indent = 2);
 
