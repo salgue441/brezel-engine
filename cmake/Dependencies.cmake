@@ -73,6 +73,16 @@ FetchContent_Declare(tinygltf
     SYSTEM)
 FetchContent_MakeAvailable(tinygltf)
 
+# nlohmann/json: the text format for serialised scenes and settings. Header-only.
+set(JSON_BuildTests OFF CACHE BOOL "" FORCE)
+set(JSON_Install OFF CACHE BOOL "" FORCE)
+FetchContent_Declare(nlohmann_json
+    GIT_REPOSITORY https://github.com/nlohmann/json.git
+    GIT_TAG v3.11.3
+    GIT_SHALLOW TRUE
+    SYSTEM)
+FetchContent_MakeAvailable(nlohmann_json)
+
 # Dear ImGui, docking branch: only downloaded here; engine/ui compiles the core and the SDL3 and Vulkan backends.
 FetchContent_Declare(imgui
     GIT_REPOSITORY https://github.com/ocornut/imgui.git
