@@ -3,6 +3,7 @@
 #include "brezel/platform/input.hpp"
 #include "brezel/platform/window.hpp"
 #include "brezel/rhi/context.hpp"
+#include "brezel/rhi/resources.hpp"
 #include "brezel/rhi/swapchain.hpp"
 
 #include <chrono>
@@ -11,12 +12,47 @@
 #include <cstring>
 #include <format>
 #include <thread>
+#include <vector>
+
+// Round-trips data through a device-local buffer and creates an image; proves the allocator path on real hardware.
+static bool rhi_selftest(const brezel::rhi::Context& gpu) {
+    std::vector<std::byte> data(64 * 1024);
+    for (std::size_t i = 0; i < data.size(); ++i) data[i] = static_cast<std::byte>((i * 31 + 7) & 0xFF);
+
+    auto buffer = brezel::rhi::create_buffer_with_data(gpu, data, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
+    if (!buffer) {
+        BREZEL_ERROR("selftest", "upload failed: {}", buffer.error().message);
+        return false;
+    }
+
+    std::vector<std::byte> back(data.size());
+    if (auto r = brezel::rhi::read_back(gpu, *buffer, back); !r) {
+        BREZEL_ERROR("selftest", "read back failed: {}", r.error().message);
+        return false;
+    }
+    if (std::memcmp(data.data(), back.data(), data.size()) != 0) {
+        BREZEL_ERROR("selftest", "buffer round trip returned different bytes");
+        return false;
+    }
+
+    auto image = brezel::rhi::Image::create(gpu, {.width = 256, .height = 256, .mip_levels = 4});
+    if (!image) {
+        BREZEL_ERROR("selftest", "image failed: {}", image.error().message);
+        return false;
+    }
+
+    BREZEL_INFO("selftest", "buffer round trip of {} bytes ok, {}x{} image ok", data.size(), image->extent().width,
+                image->extent().height);
+    return true;
+}
 
 int main(int argc, char** argv) {
     bool verbose = false;
+    bool selftest = false;
     int max_frames = -1; // --frames N exits after N frames; used by CI smoke runs
     for (int i = 1; i < argc; ++i) {
         if (std::strcmp(argv[i], "--verbose") == 0) verbose = true;
+        if (std::strcmp(argv[i], "--rhi-selftest") == 0) selftest = true;
         if (std::strcmp(argv[i], "--frames") == 0 && i + 1 < argc) max_frames = std::atoi(argv[++i]);
     }
 
@@ -31,6 +67,8 @@ int main(int argc, char** argv) {
         BREZEL_ERROR("sandbox", "{}", gpu.error().message);
         return 1;
     }
+
+    if (selftest && !rhi_selftest(**gpu)) return 1;
 
     auto swapchain = brezel::rhi::Swapchain::create(**gpu, *window);
     if (!swapchain) {
