@@ -4,6 +4,7 @@ add_executable(brezel_tests
     core/error_test.cpp
     core/log_test.cpp
     platform/clock_test.cpp
+    platform/input_test.cpp
     main.cpp)
 target_link_libraries(brezel_tests PRIVATE brezel::platform doctest::doctest)
 brezel_target_warnings(brezel_tests)

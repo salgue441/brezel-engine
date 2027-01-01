@@ -1,5 +1,6 @@
 #include "brezel/core/log.hpp"
 #include "brezel/platform/clock.hpp"
+#include "brezel/platform/input.hpp"
 #include "brezel/platform/window.hpp"
 
 #include <chrono>
@@ -7,30 +8,6 @@
 #include <cstring>
 #include <format>
 #include <thread>
-
-namespace {
-
-constexpr unsigned kKeyEscape = 0x1B; // SDLK_ESCAPE
-
-struct Handler {
-    bool& running;
-    bool verbose;
-
-    void operator()(const brezel::event::CloseRequested&) const { running = false; }
-    void operator()(const brezel::event::Resized& e) const { BREZEL_INFO("sandbox", "resized to {}x{}", e.width, e.height); }
-    void operator()(const brezel::event::KeyDown& e) const {
-        if (e.key == kKeyEscape) running = false;
-        if (verbose && !e.repeat) BREZEL_INFO("sandbox", "key down {}", e.key);
-    }
-    void operator()(const brezel::event::KeyUp&) const {}
-    void operator()(const brezel::event::MouseMove&) const {}
-    void operator()(const brezel::event::MouseButton& e) const {
-        if (verbose) BREZEL_INFO("sandbox", "mouse button {} {}", e.button, e.pressed ? "down" : "up");
-    }
-    void operator()(const brezel::event::MouseWheel&) const {}
-};
-
-} // namespace
 
 int main(int argc, char** argv) {
     bool verbose = false;
@@ -47,13 +24,25 @@ int main(int argc, char** argv) {
     }
 
     brezel::FrameClock clock;
+    brezel::InputState input;
     bool running = true;
     int frame = 0;
     double title_timer = 0.0;
 
     while (running) {
         const double dt = clock.tick();
-        for (const auto& e : window->poll_events()) std::visit(Handler{running, verbose}, e);
+
+        input.begin_frame();
+        for (const auto& e : window->poll_events()) {
+            if (std::holds_alternative<brezel::event::CloseRequested>(e)) running = false;
+            if (const auto* resized = std::get_if<brezel::event::Resized>(&e))
+                BREZEL_INFO("sandbox", "resized to {}x{}", resized->width, resized->height);
+            brezel::apply(input, e);
+        }
+
+        if (input.pressed(brezel::Key::Escape)) running = false;
+        if (verbose && input.pressed(brezel::MouseButton::Left))
+            BREZEL_INFO("sandbox", "click at {:.0f}, {:.0f}", input.mouse_x(), input.mouse_y());
 
         title_timer += dt;
         if (title_timer >= 0.5) {

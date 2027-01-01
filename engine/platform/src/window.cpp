@@ -12,7 +12,53 @@ namespace brezel {
 
 namespace {
 std::atomic<int> g_live_windows{0};
+
+Key translate_key(SDL_Keycode code) {
+    const auto offset = [&](SDL_Keycode first, Key base) {
+        return static_cast<Key>(static_cast<u16>(base) + static_cast<u16>(code - first));
+    };
+    if (code >= SDLK_A && code <= SDLK_Z) return offset(SDLK_A, Key::A);
+    if (code >= SDLK_0 && code <= SDLK_9) return offset(SDLK_0, Key::Num0);
+    if (code >= SDLK_F1 && code <= SDLK_F12) return offset(SDLK_F1, Key::F1); // F1..F12 scancodes are contiguous
+    switch (code) {
+    case SDLK_SPACE: return Key::Space;
+    case SDLK_RETURN: return Key::Enter;
+    case SDLK_ESCAPE: return Key::Escape;
+    case SDLK_TAB: return Key::Tab;
+    case SDLK_BACKSPACE: return Key::Backspace;
+    case SDLK_LEFT: return Key::Left;
+    case SDLK_RIGHT: return Key::Right;
+    case SDLK_UP: return Key::Up;
+    case SDLK_DOWN: return Key::Down;
+    case SDLK_LSHIFT: return Key::LeftShift;
+    case SDLK_RSHIFT: return Key::RightShift;
+    case SDLK_LCTRL: return Key::LeftCtrl;
+    case SDLK_RCTRL: return Key::RightCtrl;
+    case SDLK_LALT: return Key::LeftAlt;
+    case SDLK_RALT: return Key::RightAlt;
+    default: return Key::Unknown;
+    }
+}
+
+MouseButton translate_button(u8 button) {
+    return button >= 1 && button < static_cast<u8>(MouseButton::Count) ? static_cast<MouseButton>(button)
+                                                                        : MouseButton::Count;
+}
 } // namespace
+
+void apply(InputState& input, const Event& event) {
+    struct Visitor {
+        InputState& input;
+        void operator()(const event::KeyDown& e) const { input.on_key_down(e.key, e.repeat); }
+        void operator()(const event::KeyUp& e) const { input.on_key_up(e.key); }
+        void operator()(const event::MouseMove& e) const { input.on_mouse_move(e.x, e.y, e.dx, e.dy); }
+        void operator()(const event::MouseButtonChange& e) const { input.on_mouse_button(e.button, e.pressed); }
+        void operator()(const event::MouseWheel& e) const { input.on_mouse_wheel(e.x, e.y); }
+        void operator()(const event::CloseRequested&) const {}
+        void operator()(const event::Resized&) const {}
+    };
+    std::visit(Visitor{input}, event);
+}
 
 Result<Window> Window::create(const WindowDesc& desc) {
     if (g_live_windows.load() == 0 && !SDL_InitSubSystem(SDL_INIT_VIDEO)) {
@@ -63,14 +109,14 @@ std::vector<Event> Window::poll_events() {
         case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
             out.emplace_back(event::Resized{e.window.data1, e.window.data2});
             break;
-        case SDL_EVENT_KEY_DOWN: out.emplace_back(event::KeyDown{static_cast<u32>(e.key.key), e.key.repeat}); break;
-        case SDL_EVENT_KEY_UP: out.emplace_back(event::KeyUp{static_cast<u32>(e.key.key)}); break;
+        case SDL_EVENT_KEY_DOWN: out.emplace_back(event::KeyDown{translate_key(e.key.key), e.key.repeat}); break;
+        case SDL_EVENT_KEY_UP: out.emplace_back(event::KeyUp{translate_key(e.key.key)}); break;
         case SDL_EVENT_MOUSE_MOTION:
             out.emplace_back(event::MouseMove{e.motion.x, e.motion.y, e.motion.xrel, e.motion.yrel});
             break;
         case SDL_EVENT_MOUSE_BUTTON_DOWN:
         case SDL_EVENT_MOUSE_BUTTON_UP:
-            out.emplace_back(event::MouseButton{e.button.button, e.button.down});
+            out.emplace_back(event::MouseButtonChange{translate_button(e.button.button), e.button.down});
             break;
         case SDL_EVENT_MOUSE_WHEEL: out.emplace_back(event::MouseWheel{e.wheel.x, e.wheel.y}); break;
         default: break;

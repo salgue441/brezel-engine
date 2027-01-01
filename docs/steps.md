@@ -6,7 +6,7 @@ The roadmap's milestones broken into steps small enough to finish and commit one
 - [x] 0.1 Repo skeleton: CMake (C++23), presets, `.clang-format`, `.gitignore`, LICENSE, README
 - [x] 0.2 `core`: assert, logging, error type (`std::expected`), types and handles, arena allocator, tests
 - [x] 0.3 `platform`: SDL3 window, event queue (keyboard, mouse, resize, close), frame clock
-- [ ] 0.8 `platform`: polled input state and action mapping (needed by the fly camera in M1)
+- [x] 0.8 `platform`: polled input state and action mapping (needed by the fly camera in M1)
 - [x] 0.4 `sandbox` app: opens a window, logs events, clean shutdown
 - [x] 0.5 CI: Windows (MSVC), Linux (Clang, GCC), build and test
 - [x] 0.6 ADR-001 (conventions) and ADR-002 (build and dependency management)
