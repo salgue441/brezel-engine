@@ -59,6 +59,9 @@ public:
     bool wants_keyboard() const;
     bool wants_text_input() const; // a text field is being edited: letters and digits belong to it
 
+    // Brings a panel's tab to the front, by its window id (for example "###performance").
+    void focus_window(const std::string& id);
+
     // Shows a GPU image inside a panel. The image must be in SHADER_READ_ONLY_OPTIMAL whenever the UI is drawn.
     // Before an image is destroyed, remove its texture after the GPU has finished with it (wait for idle).
     using TextureId = u64;
@@ -77,6 +80,10 @@ private:
     Window* window_ = nullptr;
     bool backends_ready_ = false;
 };
+
+// Switches to the fixed-width font (JetBrains Mono) until the matching pop. `scale` is relative to the normal size.
+void push_monospace_font(float scale = 0.93f);
+void pop_monospace_font();
 
 // Panels. Each draws one dockable window and must be called between begin_frame() and render().
 void show_performance_panel(const FrameHistory& history, std::string_view gpu_name);

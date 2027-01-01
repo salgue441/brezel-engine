@@ -33,6 +33,13 @@ public:
         return worst;
     }
 
+    float best() const {
+        if (count_ == 0) return 0.0f;
+        float best = at(0);
+        for (std::size_t i = 1; i < count_; ++i) best = at(i) < best ? at(i) : best;
+        return best;
+    }
+
     const float* data() const { return samples_.data(); }
     // Offset into data() of the oldest sample, for plotting the ring in order.
     int oldest_offset() const { return static_cast<int>(count_ < kCapacity ? 0 : next_); }
