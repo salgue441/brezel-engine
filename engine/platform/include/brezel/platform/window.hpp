@@ -2,6 +2,7 @@
 
 #include "brezel/core/error.hpp"
 #include "brezel/core/types.hpp"
+#include "brezel/platform/input.hpp"
 
 #include <memory>
 #include <string>
@@ -26,18 +27,18 @@ struct Resized {
     i32 height;
 };
 struct KeyDown {
-    u32 key; // SDL keycode
+    Key key;
     bool repeat;
 };
 struct KeyUp {
-    u32 key;
+    Key key;
 };
 struct MouseMove {
     float x, y;
     float dx, dy;
 };
-struct MouseButton {
-    u8 button; // 1 left, 2 middle, 3 right
+struct MouseButtonChange {
+    MouseButton button;
     bool pressed;
 };
 struct MouseWheel {
@@ -46,7 +47,10 @@ struct MouseWheel {
 } // namespace event
 
 using Event = std::variant<event::CloseRequested, event::Resized, event::KeyDown, event::KeyUp, event::MouseMove,
-                           event::MouseButton, event::MouseWheel>;
+                           event::MouseButtonChange, event::MouseWheel>;
+
+// Feeds one event into the polled input state (events that carry no input, like resize, are ignored).
+void apply(InputState& input, const Event& event);
 
 // An OS window. Creating the first one initialises the video subsystem; the last one to be destroyed shuts it down.
 class Window {
