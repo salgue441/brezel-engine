@@ -49,6 +49,16 @@ FetchContent_Declare(vma
     SOURCE_SUBDIR brezel-no-cmake)
 FetchContent_MakeAvailable(vma)
 
+# GLM: header-only vector and matrix math. SYSTEM keeps its headers out of the engine's warning level.
+FetchContent_Declare(glm
+    GIT_REPOSITORY https://github.com/g-truc/glm.git
+    GIT_TAG 1.0.1
+    GIT_SHALLOW TRUE
+    SYSTEM)
+set(GLM_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(GLM_ENABLE_CXX_17 OFF CACHE BOOL "" FORCE)
+FetchContent_MakeAvailable(glm)
+
 FetchContent_MakeAvailable(SDL3)
 
 # DXC compiles HLSL to SPIR-V. The copy in the Windows SDK is built without SPIR-V output, so fetch the official
