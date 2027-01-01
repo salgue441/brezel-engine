@@ -48,4 +48,15 @@ struct Theme {
 // content scale.
 void apply_theme(const Theme& theme, bool srgb_target, float dpi_scale);
 
+// The semantic colours as RGBA floats in the colour space ImGui expects for the current target (linear for sRGB), for
+// code that draws with explicit colours, such as log levels.
+struct Palette {
+    float success[4]{};
+    float warning[4]{};
+    float danger[4]{};
+    float accent[4]{};
+    float text_dim[4]{};
+};
+const Palette& palette(); // filled by apply_theme
+
 } // namespace brezel::ui
