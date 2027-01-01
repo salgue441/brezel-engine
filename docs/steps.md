@@ -17,7 +17,7 @@ The roadmap's milestones broken into steps small enough to finish and commit one
 - [x] 1.2 Swapchain, frame loop, clear colour, resize handling (two frames in flight; resize and minimise paths are coded but were not exercised by an automated test, and validation is off on the dev machine)
 - [x] 1.3 Buffers, images, VMA, upload path (verified on the GPU by `sandbox --rhi-selftest`; CI has no GPU, so it only checks that this builds; image upload comes with textures in 1.6)
 - [x] 1.4 DXC shader compile and shader hot reload (compiled at run time by the fetched official DXC; precompiling to .spv for shipping builds is deferred; hot reload watches only the shader file, not its includes)
-- [ ] 1.5 Triangle, then indexed mesh with depth buffer (reverse-Z)
+- [x] 1.5 Triangle, then indexed mesh with depth buffer (reverse-Z) (went straight to indexed meshes: cubes and a plane, lit by one directional light through push constants; checked by a captured frame from `sandbox --screenshot`)
 - [ ] 1.6 glTF loading (fastgltf), basic lit material, fly camera
 - [ ] 1.7 UI U0: ImGui docking with stock backend, theme tokens, custom font and icons, frame-time panel
 

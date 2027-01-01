@@ -1,5 +1,7 @@
 add_library(brezel_rhi
     src/context.cpp
+    src/mesh.cpp
+    src/pipeline.cpp
     src/resources.cpp
     src/shader.cpp
     src/swapchain.cpp)

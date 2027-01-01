@@ -2,13 +2,17 @@
 #include "brezel/platform/clock.hpp"
 #include "brezel/platform/input.hpp"
 #include "brezel/platform/window.hpp"
+#include "brezel/core/math.hpp"
 #include "brezel/rhi/context.hpp"
+#include "brezel/rhi/mesh.hpp"
+#include "brezel/rhi/pipeline.hpp"
 #include "brezel/rhi/resources.hpp"
 #include "brezel/rhi/shader.hpp"
 #include "brezel/rhi/swapchain.hpp"
 
 #include <chrono>
 #include <cmath>
+#include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
@@ -100,15 +104,67 @@ static bool rhi_selftest(const brezel::rhi::Context& gpu) {
     return shader_selftest(gpu);
 }
 
+// Must match `Push` in assets/shaders/mesh.hlsl.
+struct ScenePush {
+    brezel::mat4 mvp;
+    brezel::vec4 color;
+    brezel::vec4 light_object;
+};
+static_assert(sizeof(ScenePush) <= 128, "Vulkan only guarantees 128 bytes of push constants");
+
+// Saves a captured frame as a 32-bit BMP (top-down). Handles the two 8-bit swapchain layouts.
+static bool write_bmp(const std::string& path, const brezel::rhi::CapturedFrame& frame) {
+    const bool bgra = frame.format == VK_FORMAT_B8G8R8A8_SRGB || frame.format == VK_FORMAT_B8G8R8A8_UNORM;
+    const bool rgba = frame.format == VK_FORMAT_R8G8B8A8_SRGB || frame.format == VK_FORMAT_R8G8B8A8_UNORM;
+    if (!bgra && !rgba) return false;
+
+    std::vector<std::uint8_t> pixels = frame.pixels;
+    if (rgba)
+        for (std::size_t i = 0; i + 3 < pixels.size(); i += 4) std::swap(pixels[i], pixels[i + 2]);
+
+    auto put32 = [](std::vector<std::uint8_t>& out, std::uint32_t v) {
+        for (int i = 0; i < 4; ++i) out.push_back(static_cast<std::uint8_t>((v >> (8 * i)) & 0xFF));
+    };
+    auto put16 = [](std::vector<std::uint8_t>& out, std::uint16_t v) {
+        out.push_back(static_cast<std::uint8_t>(v & 0xFF));
+        out.push_back(static_cast<std::uint8_t>(v >> 8));
+    };
+
+    std::vector<std::uint8_t> header = {'B', 'M'};
+    put32(header, static_cast<std::uint32_t>(54 + pixels.size()));
+    put32(header, 0);
+    put32(header, 54);
+    put32(header, 40);
+    put32(header, frame.width);
+    put32(header, static_cast<std::uint32_t>(-static_cast<std::int32_t>(frame.height))); // negative: top-down
+    put16(header, 1);
+    put16(header, 32);
+    put32(header, 0);
+    put32(header, static_cast<std::uint32_t>(pixels.size()));
+    put32(header, 2835);
+    put32(header, 2835);
+    put32(header, 0);
+    put32(header, 0);
+
+    std::ofstream file(path, std::ios::binary);
+    file.write(reinterpret_cast<const char*>(header.data()), static_cast<std::streamsize>(header.size()));
+    file.write(reinterpret_cast<const char*>(pixels.data()), static_cast<std::streamsize>(pixels.size()));
+    return static_cast<bool>(file);
+}
+
 int main(int argc, char** argv) {
     bool verbose = false;
     bool selftest = false;
-    int max_frames = -1; // --frames N exits after N frames; used by CI smoke runs
+    std::string screenshot_path; // --screenshot FILE.bmp saves the last frame
+    int max_frames = -1;         // --frames N exits after N frames; used by CI smoke runs
     for (int i = 1; i < argc; ++i) {
         if (std::strcmp(argv[i], "--verbose") == 0) verbose = true;
         if (std::strcmp(argv[i], "--rhi-selftest") == 0) selftest = true;
         if (std::strcmp(argv[i], "--frames") == 0 && i + 1 < argc) max_frames = std::atoi(argv[++i]);
+        if (std::strcmp(argv[i], "--screenshot") == 0 && i + 1 < argc) screenshot_path = argv[++i];
     }
+    // A screenshot is taken on the last frame, so it needs a frame limit.
+    if (!screenshot_path.empty() && max_frames < 0) max_frames = 30;
 
     auto window = brezel::Window::create({.title = "Brezel sandbox", .width = 1280, .height = 720, .vulkan = true});
     if (!window) {
@@ -130,8 +186,36 @@ int main(int argc, char** argv) {
         return 1;
     }
 
-    brezel::FrameClock clock;
-    brezel::InputState input;
+    using namespace brezel;
+    const rhi::Context& context = **gpu;
+    rhi::Swapchain& swap = **swapchain;
+
+    const auto shader_file = std::filesystem::path(BREZEL_SHADER_DIR) / "mesh.hlsl";
+    auto vs = rhi::HotShader::create(context, {shader_file, "vs_main", rhi::ShaderStage::vertex});
+    auto ps = rhi::HotShader::create(context, {shader_file, "ps_main", rhi::ShaderStage::fragment});
+    if (!vs || !ps) {
+        BREZEL_ERROR("sandbox", "{}", (!vs ? vs : ps).error().message);
+        return 1;
+    }
+
+    auto build_pipeline = [&] {
+        return rhi::GraphicsPipeline::create(context, {.vertex = vs->handle(),
+                                                       .fragment = ps->handle(),
+                                                       .color_format = swap.format(),
+                                                       .depth_format = rhi::Swapchain::kDepthFormat,
+                                                       .push_constant_bytes = sizeof(ScenePush)});
+    };
+    auto pipeline = build_pipeline();
+    auto cube = rhi::Mesh::create(context, rhi::make_cube(0.5f));
+    auto ground = rhi::Mesh::create(context, rhi::make_plane(6.0f));
+    if (!pipeline || !cube || !ground) {
+        BREZEL_ERROR("sandbox", "scene setup failed: {}",
+                     (!pipeline ? pipeline.error() : !cube ? cube.error() : ground.error()).message);
+        return 1;
+    }
+
+    FrameClock clock;
+    InputState input;
     bool running = true;
     int frame = 0;
     double title_timer = 0.0;
@@ -160,10 +244,47 @@ int main(int argc, char** argv) {
         if (max_frames >= 0 && ++frame >= max_frames) running = false;
 
         // Presentation paces the loop (vsync); a minimised window has nothing to present, so yield instead.
-        if (const auto target = (*swapchain)->begin_frame()) {
+        const bool vs_reloaded = vs->reload_if_changed();
+        const bool ps_reloaded = ps->reload_if_changed();
+        if (vs_reloaded || ps_reloaded) {
+            if (auto rebuilt = build_pipeline()) pipeline = std::move(rebuilt);
+            else BREZEL_ERROR("sandbox", "{}", rebuilt.error().message);
+        }
+
+        if (const auto target = swap.begin_frame()) {
             const auto t = static_cast<float>(clock.total_seconds());
-            (*swapchain)->clear(*target, {0.06f + 0.04f * std::sin(t), 0.08f, 0.14f + 0.06f * std::cos(t * 0.7f), 1.0f});
-            (*swapchain)->end_frame();
+            const float aspect = static_cast<float>(target->extent.width) / static_cast<float>(target->extent.height);
+            const mat4 view_projection =
+                perspective_reverse_z(glm::radians(60.0f), aspect, 0.1f, 100.0f) *
+                glm::lookAt(vec3(3.2f, 2.6f, 4.2f), vec3(0.0f, 0.5f, 0.0f), vec3(0.0f, 1.0f, 0.0f));
+            const vec3 light = glm::normalize(vec3(0.5f, 0.8f, 0.3f));
+
+            // Uniform scale and rotation only, so the light can be rotated into object space on the CPU.
+            auto draw = [&](const rhi::Mesh& mesh, vec3 position, float scale, float angle, vec3 color) {
+                const mat4 rotation = glm::rotate(mat4(1.0f), angle, vec3(0.0f, 1.0f, 0.0f));
+                const mat4 model = glm::translate(mat4(1.0f), position) * rotation * glm::scale(mat4(1.0f), vec3(scale));
+                ScenePush push;
+                push.mvp = view_projection * model;
+                push.color = vec4(color, 1.0f);
+                push.light_object = vec4(glm::transpose(mat3(rotation)) * light, 0.0f);
+                pipeline->push_constants(target->cmd, &push, sizeof(push));
+                mesh.draw(target->cmd);
+            };
+
+            swap.begin_rendering(*target, {0.01f, 0.014f, 0.025f, 1.0f});
+            pipeline->bind(target->cmd);
+            // Drawn near to far-ish on purpose mixed up: the depth buffer, not the order, decides what is visible.
+            draw(*cube, vec3(1.1f, 0.35f, 0.5f), 0.7f, -t * 0.5f, vec3(0.9f, 0.55f, 0.2f));
+            draw(*ground, vec3(0.0f), 1.0f, 0.0f, vec3(0.16f, 0.2f, 0.3f));
+            draw(*cube, vec3(0.0f, 0.5f, 0.0f), 1.0f, t * 0.8f, vec3(0.3f, 0.65f, 0.95f));
+            swap.end_rendering(*target);
+
+            if (!screenshot_path.empty() && max_frames >= 0 && frame >= max_frames) swap.request_capture();
+            swap.end_frame();
+            if (auto shot = swap.take_capture()) {
+                if (write_bmp(screenshot_path, *shot)) BREZEL_INFO("sandbox", "saved {}", screenshot_path);
+                else BREZEL_ERROR("sandbox", "could not write {}", screenshot_path);
+            }
         } else {
             std::this_thread::sleep_for(std::chrono::milliseconds(16));
         }
