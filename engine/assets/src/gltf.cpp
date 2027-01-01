@@ -21,6 +21,22 @@ bool skip_image(tinygltf::Image*, int, std::string*, std::string*, int, int, con
     return true;
 }
 
+// Textures are ignored for now, so tinygltf's complaints about image files that are not shipped are noise. Every other
+// warning is kept.
+std::string without_missing_texture_warnings(const std::string& warning) {
+    std::string kept;
+    size_t start = 0;
+    while (start < warning.size()) {
+        size_t end = warning.find('\n', start);
+        if (end == std::string::npos) end = warning.size();
+        const std::string line = warning.substr(start, end - start);
+        const bool noise = line.starts_with("File not found") || line.starts_with("Failed to load external 'uri' for image");
+        if (!noise && !line.empty()) kept += (kept.empty() ? "" : "; ") + line;
+        start = end + 1;
+    }
+    return kept;
+}
+
 // A bounds-checked strided view of an accessor's bytes.
 struct View {
     const unsigned char* data = nullptr;
@@ -215,7 +231,8 @@ Result<Model> load_gltf(const std::filesystem::path& path) {
     const bool binary = path.extension() == ".glb";
     const bool ok = binary ? loader.LoadBinaryFromFile(&gltf, &error, &warning, path.string())
                            : loader.LoadASCIIFromFile(&gltf, &error, &warning, path.string());
-    if (!warning.empty()) BREZEL_WARN("assets", "{}: {}", path.filename().string(), warning);
+    if (const std::string kept = without_missing_texture_warnings(warning); !kept.empty())
+        BREZEL_WARN("assets", "{}: {}", path.filename().string(), kept);
     if (!ok) return fail(std::format("could not load {}: {}", path.string(), error.empty() ? "unknown error" : error));
 
     Model model;
