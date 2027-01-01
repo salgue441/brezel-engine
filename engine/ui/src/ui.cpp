@@ -101,6 +101,16 @@ Result<std::unique_ptr<Ui>> Ui::create(Window& window, const rhi::Context& conte
         return fail("ImGui Vulkan backend failed to initialise");
     }
 
+    VkSamplerCreateInfo sampler{VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO};
+    sampler.magFilter = VK_FILTER_LINEAR;
+    sampler.minFilter = VK_FILTER_LINEAR;
+    sampler.addressModeU = sampler.addressModeV = sampler.addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+    ui->device_ = context.device();
+    if (vkCreateSampler(ui->device_, &sampler, nullptr, &ui->sampler_) != VK_SUCCESS) {
+        ui->backends_ready_ = true; // the destructor tears the backends down
+        return fail("could not create the UI texture sampler");
+    }
+
     ui->backends_ready_ = true;
     BREZEL_INFO("ui", "ImGui {} (docking) ready", IMGUI_VERSION);
     return ui;
@@ -109,9 +119,20 @@ Result<std::unique_ptr<Ui>> Ui::create(Window& window, const rhi::Context& conte
 Ui::~Ui() {
     if (!backends_ready_) return;
     window_->set_raw_event_hook(nullptr, nullptr);
+    vkDeviceWaitIdle(device_); // textures and the sampler may still be in use by the last frame
     ImGui_ImplVulkan_Shutdown();
+    if (sampler_ != VK_NULL_HANDLE) vkDestroySampler(device_, sampler_, nullptr);
     ImGui_ImplSDL3_Shutdown();
     ImGui::DestroyContext();
+}
+
+Ui::TextureId Ui::add_texture(VkImageView view) {
+    const VkDescriptorSet set = ImGui_ImplVulkan_AddTexture(sampler_, view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+    return static_cast<TextureId>(reinterpret_cast<std::uintptr_t>(set));
+}
+
+void Ui::remove_texture(TextureId id) {
+    if (id != 0) ImGui_ImplVulkan_RemoveTexture(reinterpret_cast<VkDescriptorSet>(static_cast<std::uintptr_t>(id)));
 }
 
 void Ui::begin_frame() {

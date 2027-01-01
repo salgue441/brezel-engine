@@ -44,9 +44,17 @@ public:
     bool wants_mouse() const;
     bool wants_keyboard() const;
 
+    // Shows a GPU image inside a panel. The image must be in SHADER_READ_ONLY_OPTIMAL whenever the UI is drawn.
+    // Before an image is destroyed, remove its texture after the GPU has finished with it (wait for idle).
+    using TextureId = u64;
+    TextureId add_texture(VkImageView view);
+    void remove_texture(TextureId id);
+
 private:
     Ui() = default;
 
+    VkDevice device_ = VK_NULL_HANDLE;
+    VkSampler sampler_ = VK_NULL_HANDLE; // linear, clamped: shared by every texture
     std::string layout_file_; // ImGui keeps the pointer, so it must live as long as the context
     VkFormat color_format_ = VK_FORMAT_UNDEFINED;
     Window* window_ = nullptr;
