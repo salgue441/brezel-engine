@@ -24,39 +24,6 @@ json double_value(double d) {
     return json::parse(std::format("{}", d));
 }
 
-i64 read_enum(const TypeDesc& desc, const void* value) {
-    switch (desc.enum_size) {
-    case 1: return desc.enum_signed ? i64{*static_cast<const i8*>(value)} : i64{*static_cast<const u8*>(value)};
-    case 2: {
-        i16 s;
-        u16 u;
-        if (desc.enum_signed) {
-            std::memcpy(&s, value, 2);
-            return s;
-        }
-        std::memcpy(&u, value, 2);
-        return u;
-    }
-    case 4: {
-        i32 s;
-        u32 u;
-        if (desc.enum_signed) {
-            std::memcpy(&s, value, 4);
-            return s;
-        }
-        std::memcpy(&u, value, 4);
-        return u;
-    }
-    default: {
-        i64 v;
-        std::memcpy(&v, value, 8);
-        return v;
-    }
-    }
-}
-
-void write_enum(const TypeDesc& desc, void* value, i64 v) { std::memcpy(value, &v, desc.enum_size); } // little endian
-
 Result<void> type_error(const std::string& path, const char* expected) {
     return fail(std::format("{}: expected {}", path, expected));
 }
@@ -113,7 +80,7 @@ json to_json_value(const TypeDesc& desc, const void* value) {
         return json::array({float_value(q.x), float_value(q.y), float_value(q.z), float_value(q.w)});
     }
     case Kind::Enum: {
-        const i64 v = read_enum(desc, value);
+        const i64 v = enum_get(desc, value);
         if (const std::string* name = desc.enumeration->name_of(v)) return *name;
         return v; // a value with no name (for example combined flags) is kept as its number
     }
@@ -191,11 +158,11 @@ Result<void> from_json_value(const TypeDesc& desc, void* value, const json& j, c
             if (!v)
                 return fail(std::format("{}: unknown value '{}' for {} (expected one of: {})", path,
                                         j.get<std::string>(), desc.enumeration->name, enum_choices(*desc.enumeration)));
-            write_enum(desc, value, *v);
+            enum_set(desc, value, *v);
             return {};
         }
         if (j.is_number_integer()) {
-            write_enum(desc, value, j.get<i64>());
+            enum_set(desc, value, j.get<i64>());
             return {};
         }
         return type_error(path, "an enum name");

@@ -189,6 +189,32 @@ TEST_CASE("text that is not JSON is an error, not a crash") {
     CHECK_FALSE(reflect::deserialise<Light>("[1, 2]").has_value()); // valid JSON, but not an object
 }
 
+TEST_CASE("arrays can be resized and have elements erased through their description") {
+    Node node;
+    node.samples = {1.0f, 2.0f, 3.0f};
+    const auto& array = *reflect::type_info<Node>().find_field("samples")->desc.array;
+    REQUIRE(array.size(&node.samples) == 3);
+
+    array.erase(&node.samples, 1);
+    REQUIRE(node.samples.size() == 2);
+    CHECK(node.samples[0] == 1.0f);
+    CHECK(node.samples[1] == 3.0f);
+
+    array.resize(&node.samples, 4);
+    CHECK(node.samples.size() == 4);
+    *static_cast<float*>(array.at(&node.samples, 3)) = 9.0f;
+    CHECK(node.samples[3] == 9.0f);
+}
+
+TEST_CASE("enum values are read and written as numbers whatever their size") {
+    Light light;
+    const auto& desc = reflect::type_info<Light>().find_field("kind")->desc;
+    CHECK(reflect::enum_get(desc, &light.kind) == 0);
+    reflect::enum_set(desc, &light.kind, 2);
+    CHECK(light.kind == LightKind::Directional);
+    CHECK(reflect::enum_get(desc, &light.kind) == 2);
+}
+
 TEST_CASE("non-finite floats are written as null and read back as NaN") {
     Light light;
     light.intensity = std::numeric_limits<float>::infinity();
