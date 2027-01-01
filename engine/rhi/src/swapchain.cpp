@@ -39,7 +39,7 @@ VkPresentModeKHR pick_present_mode(VkPhysicalDevice gpu, VkSurfaceKHR surface, b
 
 void image_barrier(VkCommandBuffer cmd, VkImage image, VkImageLayout from, VkImageLayout to,
                    VkPipelineStageFlags2 src_stage, VkAccessFlags2 src_access, VkPipelineStageFlags2 dst_stage,
-                   VkAccessFlags2 dst_access) {
+                   VkAccessFlags2 dst_access, VkImageAspectFlags aspect = VK_IMAGE_ASPECT_COLOR_BIT) {
     VkImageMemoryBarrier2 barrier{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2};
     barrier.srcStageMask = src_stage;
     barrier.srcAccessMask = src_access;
@@ -48,7 +48,7 @@ void image_barrier(VkCommandBuffer cmd, VkImage image, VkImageLayout from, VkIma
     barrier.oldLayout = from;
     barrier.newLayout = to;
     barrier.image = image;
-    barrier.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+    barrier.subresourceRange = {aspect, 0, 1, 0, 1};
 
     VkDependencyInfo dep{VK_STRUCTURE_TYPE_DEPENDENCY_INFO};
     dep.imageMemoryBarrierCount = 1;
@@ -120,6 +120,8 @@ Result<void> Swapchain::build(VkSwapchainKHR old) {
     info.imageExtent = extent;
     info.imageArrayLayers = 1;
     info.imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+    can_capture_ = (caps.supportedUsageFlags & VK_IMAGE_USAGE_TRANSFER_SRC_BIT) != 0;
+    if (can_capture_) info.imageUsage |= VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
     info.imageSharingMode = VK_SHARING_MODE_EXCLUSIVE;
     info.preTransform = caps.currentTransform;
     info.compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
@@ -159,6 +161,14 @@ Result<void> Swapchain::build(VkSwapchainKHR old) {
             return fail("vkCreateSemaphore failed");
     }
 
+    auto depth = Image::create(context_, {.width = extent_.width,
+                                          .height = extent_.height,
+                                          .format = kDepthFormat,
+                                          .usage = VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT,
+                                          .aspect = VK_IMAGE_ASPECT_DEPTH_BIT});
+    if (!depth) return std::unexpected(depth.error());
+    depth_ = std::move(*depth);
+
     BREZEL_INFO("rhi", "swapchain {}x{}, {} images, present mode {}", extent_.width, extent_.height, count,
                 static_cast<int>(info.presentMode));
     return {};
@@ -171,6 +181,7 @@ void Swapchain::destroy_images() {
     render_finished_.clear();
     views_.clear();
     images_.clear();
+    depth_ = Image{};
 }
 
 void Swapchain::recreate() {
@@ -216,11 +227,26 @@ std::optional<FrameTarget> Swapchain::begin_frame() {
                   VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, 0, VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
                   VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT);
 
+    constexpr VkPipelineStageFlags2 depth_stages =
+        VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT;
+    image_barrier(slot.cmd, depth_.handle(), VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL,
+                  depth_stages, VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT, depth_stages,
+                  VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_READ_BIT | VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT,
+                  VK_IMAGE_ASPECT_DEPTH_BIT);
+
     frame_open_ = true;
-    return FrameTarget{slot.cmd, images_[image_index_], views_[image_index_], extent_, format_};
+    FrameTarget target;
+    target.cmd = slot.cmd;
+    target.image = images_[image_index_];
+    target.view = views_[image_index_];
+    target.depth_view = depth_.view();
+    target.extent = extent_;
+    target.format = format_;
+    target.depth_format = kDepthFormat;
+    return target;
 }
 
-void Swapchain::clear(const FrameTarget& target, const std::array<float, 4>& rgba) const {
+void Swapchain::begin_rendering(const FrameTarget& target, const std::array<float, 4>& rgba) const {
     VkRenderingAttachmentInfo color{VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO};
     color.imageView = target.view;
     color.imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
@@ -228,24 +254,66 @@ void Swapchain::clear(const FrameTarget& target, const std::array<float, 4>& rgb
     color.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
     color.clearValue.color = {{rgba[0], rgba[1], rgba[2], rgba[3]}};
 
+    VkRenderingAttachmentInfo depth{VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO};
+    depth.imageView = target.depth_view;
+    depth.imageLayout = VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL;
+    depth.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+    depth.storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE; // nothing reads the depth buffer after the frame
+    depth.clearValue.depthStencil = {0.0f, 0}; // reversed Z: far is 0
+
     VkRenderingInfo rendering{VK_STRUCTURE_TYPE_RENDERING_INFO};
     rendering.renderArea = {{0, 0}, target.extent};
     rendering.layerCount = 1;
     rendering.colorAttachmentCount = 1;
     rendering.pColorAttachments = &color;
-
+    rendering.pDepthAttachment = &depth;
     vkCmdBeginRendering(target.cmd, &rendering);
-    vkCmdEndRendering(target.cmd);
+
+    const VkViewport viewport{0.0f, 0.0f, static_cast<float>(target.extent.width),
+                              static_cast<float>(target.extent.height), 0.0f, 1.0f};
+    const VkRect2D scissor{{0, 0}, target.extent};
+    vkCmdSetViewport(target.cmd, 0, 1, &viewport);
+    vkCmdSetScissor(target.cmd, 0, 1, &scissor);
 }
+
+void Swapchain::end_rendering(const FrameTarget& target) const { vkCmdEndRendering(target.cmd); }
 
 void Swapchain::end_frame() {
     if (!frame_open_) return;
     frame_open_ = false;
 
     FrameSlot& slot = frames_[frame_index_];
-    image_barrier(slot.cmd, images_[image_index_], VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
-                  VK_IMAGE_LAYOUT_PRESENT_SRC_KHR, VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
-                  VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT, VK_PIPELINE_STAGE_2_NONE, 0);
+
+    // A capture copies the finished image to a CPU-visible buffer before it goes to the presentation engine.
+    Buffer capture_buffer;
+    const bool capturing = capture_requested_ && can_capture_;
+    capture_requested_ = false;
+    if (capturing) {
+        auto buffer = Buffer::create(context_, {u64{extent_.width} * extent_.height * 4, VK_BUFFER_USAGE_TRANSFER_DST_BIT,
+                                                MemoryUsage::readback});
+        if (buffer) {
+            capture_buffer = std::move(*buffer);
+            image_barrier(slot.cmd, images_[image_index_], VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+                          VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
+                          VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT, VK_PIPELINE_STAGE_2_COPY_BIT,
+                          VK_ACCESS_2_TRANSFER_READ_BIT);
+            VkBufferImageCopy region{};
+            region.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+            region.imageExtent = {extent_.width, extent_.height, 1};
+            vkCmdCopyImageToBuffer(slot.cmd, images_[image_index_], VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                                   capture_buffer.handle(), 1, &region);
+            image_barrier(slot.cmd, images_[image_index_], VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                          VK_IMAGE_LAYOUT_PRESENT_SRC_KHR, VK_PIPELINE_STAGE_2_COPY_BIT,
+                          VK_ACCESS_2_TRANSFER_READ_BIT, VK_PIPELINE_STAGE_2_NONE, 0);
+        } else {
+            BREZEL_ERROR("rhi", "capture skipped: {}", buffer.error().message);
+        }
+    }
+    if (!capture_buffer) {
+        image_barrier(slot.cmd, images_[image_index_], VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+                      VK_IMAGE_LAYOUT_PRESENT_SRC_KHR, VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
+                      VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT, VK_PIPELINE_STAGE_2_NONE, 0);
+    }
     vkEndCommandBuffer(slot.cmd);
 
     VkSemaphoreSubmitInfo wait{VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO};
@@ -275,9 +343,28 @@ void Swapchain::end_frame() {
     present.pSwapchains = &swapchain_;
     present.pImageIndices = &image_index_;
     const VkResult presented = vkQueuePresentKHR(context_.graphics_queue(), &present);
+    const VkExtent2D captured_extent = extent_;
+    const VkFormat captured_format = format_;
+    if (capture_buffer) {
+        vkWaitForFences(context_.device(), 1, &slot.in_flight, VK_TRUE, kTimeout); // the copy has finished once this returns
+        CapturedFrame frame;
+        frame.width = captured_extent.width;
+        frame.height = captured_extent.height;
+        frame.format = captured_format;
+        frame.pixels.assign(static_cast<const u8*>(capture_buffer.mapped()),
+                            static_cast<const u8*>(capture_buffer.mapped()) + capture_buffer.size());
+        captured_ = std::move(frame);
+    }
+
     if (presented == VK_ERROR_OUT_OF_DATE_KHR || presented == VK_SUBOPTIMAL_KHR) recreate();
 
     frame_index_ = (frame_index_ + 1) % kFramesInFlight;
+}
+
+std::optional<CapturedFrame> Swapchain::take_capture() {
+    std::optional<CapturedFrame> out;
+    out.swap(captured_);
+    return out;
 }
 
 Swapchain::~Swapchain() {
