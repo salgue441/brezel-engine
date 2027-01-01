@@ -2,6 +2,7 @@
 #include "brezel/platform/clock.hpp"
 #include "brezel/platform/input.hpp"
 #include "brezel/platform/window.hpp"
+#include "brezel/rhi/context.hpp"
 
 #include <chrono>
 #include <cstdlib>
@@ -17,9 +18,15 @@ int main(int argc, char** argv) {
         if (std::strcmp(argv[i], "--frames") == 0 && i + 1 < argc) max_frames = std::atoi(argv[++i]);
     }
 
-    auto window = brezel::Window::create({.title = "Brezel sandbox", .width = 1280, .height = 720});
+    auto window = brezel::Window::create({.title = "Brezel sandbox", .width = 1280, .height = 720, .vulkan = true});
     if (!window) {
         BREZEL_ERROR("sandbox", "{}", window.error().message);
+        return 1;
+    }
+
+    auto gpu = brezel::rhi::Context::create(*window);
+    if (!gpu) {
+        BREZEL_ERROR("sandbox", "{}", gpu.error().message);
         return 1;
     }
 

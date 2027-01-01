@@ -18,6 +18,7 @@ struct WindowDesc {
     i32 width = 1280;
     i32 height = 720;
     bool resizable = true;
+    bool vulkan = false; // create the window able to host a Vulkan surface
 };
 
 namespace event {
@@ -71,6 +72,12 @@ public:
     float content_scale() const;
 
     void set_title(const std::string& title);
+
+    // Vulkan support. Handles cross this API as opaque integers so the platform module needs no Vulkan headers.
+    // Instance extensions the windowing system needs; only valid for a window created with vulkan = true.
+    std::vector<const char*> vulkan_instance_extensions() const;
+    Result<u64> create_vulkan_surface(void* vk_instance) const;
+    void destroy_vulkan_surface(void* vk_instance, u64 vk_surface) const;
     SDL_Window* native() const { return window_; }
 
 private:

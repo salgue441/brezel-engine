@@ -20,6 +20,7 @@ include(Dependencies)
 
 add_subdirectory(engine/core)
 add_subdirectory(engine/platform)
+add_subdirectory(engine/rhi)
 
 if(BREZEL_BUILD_APPS)
     add_subdirectory(apps/sandbox)

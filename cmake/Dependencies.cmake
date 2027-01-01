@@ -26,4 +26,19 @@ if(BREZEL_BUILD_TESTS)
     FetchContent_MakeAvailable(doctest)
 endif()
 
+# Vulkan: headers plus volk, which loads the driver at runtime (no Vulkan SDK or import library needed).
+set(VOLK_PULL_IN_VULKAN OFF CACHE BOOL "" FORCE)
+set(VOLK_INSTALL OFF CACHE BOOL "" FORCE)
+FetchContent_Declare(Vulkan-Headers
+    GIT_REPOSITORY https://github.com/KhronosGroup/Vulkan-Headers.git
+    GIT_TAG vulkan-sdk-1.3.296.0
+    GIT_SHALLOW TRUE)
+FetchContent_Declare(volk
+    GIT_REPOSITORY https://github.com/zeux/volk.git
+    GIT_TAG vulkan-sdk-1.3.296.0
+    GIT_SHALLOW TRUE)
+FetchContent_MakeAvailable(Vulkan-Headers)
+FetchContent_MakeAvailable(volk)
+target_link_libraries(volk PUBLIC Vulkan::Headers)
+
 FetchContent_MakeAvailable(SDL3)

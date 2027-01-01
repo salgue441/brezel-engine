@@ -4,6 +4,7 @@
 #include "brezel/core/log.hpp"
 
 #include <SDL3/SDL.h>
+#include <SDL3/SDL_vulkan.h>
 
 #include <atomic>
 #include <utility>
@@ -67,6 +68,7 @@ Result<Window> Window::create(const WindowDesc& desc) {
 
     SDL_WindowFlags flags = SDL_WINDOW_HIGH_PIXEL_DENSITY;
     if (desc.resizable) flags |= SDL_WINDOW_RESIZABLE;
+    if (desc.vulkan) flags |= SDL_WINDOW_VULKAN;
 
     SDL_Window* handle = SDL_CreateWindow(desc.title.c_str(), desc.width, desc.height, flags);
     if (!handle) {
@@ -135,5 +137,26 @@ void Window::pixel_size(i32& width, i32& height) const {
 float Window::content_scale() const { return SDL_GetWindowDisplayScale(window_); }
 
 void Window::set_title(const std::string& title) { SDL_SetWindowTitle(window_, title.c_str()); }
+
+std::vector<const char*> Window::vulkan_instance_extensions() const {
+    Uint32 count = 0;
+    const char* const* names = SDL_Vulkan_GetInstanceExtensions(&count);
+    if (!names) return {};
+    return {names, names + count};
+}
+
+Result<u64> Window::create_vulkan_surface(void* vk_instance) const {
+    static_assert(sizeof(VkSurfaceKHR) == sizeof(u64), "Vulkan surface handles are assumed to be 64-bit");
+    VkSurfaceKHR surface{};
+    if (!SDL_Vulkan_CreateSurface(window_, static_cast<VkInstance>(vk_instance), nullptr, &surface)) {
+        return fail(std::string("SDL_Vulkan_CreateSurface failed: ") + SDL_GetError());
+    }
+    return reinterpret_cast<u64>(surface);
+}
+
+void Window::destroy_vulkan_surface(void* vk_instance, u64 vk_surface) const {
+    SDL_Vulkan_DestroySurface(static_cast<VkInstance>(vk_instance), reinterpret_cast<VkSurfaceKHR>(vk_surface),
+                              nullptr);
+}
 
 } // namespace brezel
