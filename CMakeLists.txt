@@ -23,6 +23,7 @@ add_subdirectory(engine/platform)
 add_subdirectory(engine/rhi)
 add_subdirectory(engine/reflect)
 add_subdirectory(engine/scene)
+add_subdirectory(engine/world)
 add_subdirectory(engine/assets)
 add_subdirectory(engine/ui)
 
