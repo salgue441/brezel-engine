@@ -1,0 +1,157 @@
+#include "brezel/editor/editor.hpp"
+
+#include <doctest/doctest.h>
+
+#include <filesystem>
+
+using namespace brezel;
+using namespace brezel::editor;
+
+TEST_CASE("creating an entity selects it, under the given parent") {
+    Editor ed(default_components());
+    const Entity parent = ed.create_entity();
+    const Entity child = ed.create_entity(parent);
+    CHECK(ed.selected == child);
+    CHECK(ed.world.parent(child) == parent);
+    CHECK(ed.has_selection());
+}
+
+TEST_CASE("an invalid parent makes a root entity") {
+    Editor ed(default_components());
+    const Entity gone = ed.create_entity();
+    ed.delete_entity(gone);
+    const Entity e = ed.create_entity(gone);
+    CHECK(ed.world.valid(e));
+    CHECK(ed.world.parent(e) == null_entity);
+}
+
+TEST_CASE("deleting clears the selection only when the selection goes too") {
+    Editor ed(default_components());
+    const Entity a = ed.create_entity();
+    const Entity b = ed.create_entity(a);
+    const Entity other = ed.create_entity();
+
+    ed.selected = other;
+    ed.delete_entity(a);
+    CHECK(ed.selected == other); // unrelated: stays
+    CHECK_FALSE(ed.world.valid(b));
+
+    ed.delete_entity(other);
+    CHECK(ed.selected == null_entity);
+    CHECK_FALSE(ed.has_selection());
+}
+
+TEST_CASE("deleting a parent clears a selected descendant") {
+    Editor ed(default_components());
+    const Entity a = ed.create_entity();
+    const Entity b = ed.create_entity(a);
+    const Entity c = ed.create_entity(b);
+    ed.selected = c;
+    ed.delete_entity(a);
+    CHECK(ed.selected == null_entity);
+}
+
+TEST_CASE("deleting an entity that is already gone is harmless") {
+    Editor ed(default_components());
+    const Entity e = ed.create_entity();
+    ed.delete_entity(e);
+    ed.delete_entity(e);
+    CHECK(ed.world.size() == 0);
+}
+
+TEST_CASE("reparenting keeps the entity where it is in the world") {
+    Editor ed(default_components());
+    const Entity parent = ed.create_entity();
+    ed.world.get<Transform>(parent).position = {5.0f, 0.0f, 0.0f};
+    const Entity child = ed.create_entity();
+    ed.world.get<Transform>(child).position = {1.0f, 2.0f, 3.0f};
+
+    REQUIRE(ed.reparent(child, parent));
+    const vec3 world = vec3(ed.world.world_matrix(child)[3]);
+    CHECK(world.x == doctest::Approx(1.0f));
+    CHECK(world.y == doctest::Approx(2.0f));
+    CHECK(world.z == doctest::Approx(3.0f));
+    CHECK(ed.world.get<Transform>(child).position.x == doctest::Approx(-4.0f)); // local, relative to the parent
+
+    CHECK_FALSE(ed.reparent(parent, child)); // would loop
+}
+
+TEST_CASE("new scene empties the world and the selection") {
+    Editor ed(default_components());
+    ed.create_entity();
+    ed.new_scene();
+    CHECK(ed.world.size() == 0);
+    CHECK_FALSE(ed.has_selection());
+}
+
+TEST_CASE("save and load go through the scene path and report the outcome") {
+    const auto dir = std::filesystem::temp_directory_path() / "brezel_editor_test";
+    std::filesystem::remove_all(dir);
+
+    Editor ed(default_components());
+    ed.scene_path = dir / "level.json";
+    const Entity a = ed.create_entity();
+    ed.world.get<Name>(a).value = "Lamp";
+    ed.world.get<Transform>(a).position = {1.0f, 2.0f, 3.0f};
+    REQUIRE(ed.save_scene().has_value());
+    CHECK(ed.status.find("Saved") != std::string::npos);
+
+    ed.new_scene();
+    REQUIRE(ed.load_scene().has_value());
+    CHECK(ed.status.find("Loaded") != std::string::npos);
+    REQUIRE(ed.world.roots().size() == 1);
+    const Entity loaded = ed.world.roots()[0];
+    CHECK(ed.world.get<Name>(loaded).value == "Lamp");
+    CHECK(ed.world.get<Transform>(loaded).position == vec3(1.0f, 2.0f, 3.0f));
+    CHECK_FALSE(ed.has_selection()); // the old handles are gone after a load
+
+    std::filesystem::remove_all(dir);
+}
+
+TEST_CASE("a failed load keeps the scene and says why") {
+    Editor ed(default_components());
+    ed.scene_path = std::filesystem::temp_directory_path() / "brezel_no_such_scene.json";
+    ed.create_entity();
+    CHECK_FALSE(ed.load_scene().has_value());
+    CHECK(ed.world.size() == 1);
+    CHECK_FALSE(ed.status.empty());
+}
+
+TEST_CASE("the console keeps log lines and drops the oldest past its capacity") {
+    const LogLevel before = log_level();
+    set_log_level(LogLevel::info);
+    {
+        Console console(3);
+        BREZEL_INFO("t", "one");
+        BREZEL_WARN("t", "two");
+        BREZEL_ERROR("t", "three");
+        BREZEL_INFO("t", "four");
+        CHECK(console.size() == 3);
+
+        std::vector<std::string> messages;
+        std::vector<LogLevel> levels;
+        console.visit([&](const ConsoleLine& line) {
+            messages.push_back(line.message);
+            levels.push_back(line.level);
+        });
+        REQUIRE(messages.size() == 3);
+        CHECK(messages[0] == "two");
+        CHECK(messages[2] == "four");
+        CHECK(levels[1] == LogLevel::error);
+
+        const u64 revision = console.revision();
+        console.clear();
+        CHECK(console.size() == 0);
+        CHECK(console.revision() > revision);
+    }
+    set_log_level(before);
+}
+
+TEST_CASE("a console stops receiving lines once it is destroyed") {
+    const LogLevel before = log_level();
+    set_log_level(LogLevel::info);
+    { Console console; }
+    BREZEL_INFO("t", "after the console is gone"); // must not touch freed memory
+    set_log_level(before);
+    CHECK(true);
+}

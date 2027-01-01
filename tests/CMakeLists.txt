@@ -6,6 +6,7 @@ add_executable(brezel_tests
     core/jobs_test.cpp
     core/log_test.cpp
     core/math_test.cpp
+    editor/editor_test.cpp
     platform/clock_test.cpp
     platform/input_test.cpp
     reflect/reflect_test.cpp
@@ -14,7 +15,7 @@ add_executable(brezel_tests
     world/world_test.cpp
     main.cpp)
 target_link_libraries(brezel_tests PRIVATE brezel::platform brezel::scene brezel::assets brezel::reflect
-    brezel::world doctest::doctest)
+    brezel::world brezel::editor doctest::doctest)
 target_compile_definitions(brezel_tests PRIVATE BREZEL_ASSET_DIR="${CMAKE_SOURCE_DIR}/assets")
 brezel_target_warnings(brezel_tests)
 
