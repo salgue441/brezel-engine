@@ -67,6 +67,14 @@ public:
     // Drains the OS event queue. Events for any window are returned; with one window that is all of them.
     std::vector<Event> poll_events();
 
+    // Called with every raw SDL_Event (as an opaque pointer) before it is translated, so a UI layer can see input the
+    // engine's own event type does not carry (text input, IME, touch). Pass nullptr to remove.
+    using RawEventHook = void (*)(const void* sdl_event, void* user);
+    void set_raw_event_hook(RawEventHook hook, void* user) {
+        raw_hook_ = hook;
+        raw_hook_user_ = user;
+    }
+
     // Size of the drawable area in pixels (differs from logical size on high-DPI displays).
     void pixel_size(i32& width, i32& height) const;
     float content_scale() const;
@@ -88,6 +96,8 @@ private:
     void destroy();
 
     SDL_Window* window_ = nullptr;
+    RawEventHook raw_hook_ = nullptr;
+    void* raw_hook_user_ = nullptr;
 };
 
 } // namespace brezel

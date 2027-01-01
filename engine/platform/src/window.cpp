@@ -82,12 +82,17 @@ Result<Window> Window::create(const WindowDesc& desc) {
     return Window(handle);
 }
 
-Window::Window(Window&& other) noexcept : window_(std::exchange(other.window_, nullptr)) {}
+Window::Window(Window&& other) noexcept
+    : window_(std::exchange(other.window_, nullptr)),
+      raw_hook_(std::exchange(other.raw_hook_, nullptr)),
+      raw_hook_user_(std::exchange(other.raw_hook_user_, nullptr)) {}
 
 Window& Window::operator=(Window&& other) noexcept {
     if (this != &other) {
         destroy();
         window_ = std::exchange(other.window_, nullptr);
+        raw_hook_ = std::exchange(other.raw_hook_, nullptr);
+        raw_hook_user_ = std::exchange(other.raw_hook_user_, nullptr);
     }
     return *this;
 }
@@ -105,6 +110,7 @@ std::vector<Event> Window::poll_events() {
     std::vector<Event> out;
     SDL_Event e;
     while (SDL_PollEvent(&e)) {
+        if (raw_hook_) raw_hook_(&e, raw_hook_user_);
         switch (e.type) {
         case SDL_EVENT_QUIT:
         case SDL_EVENT_WINDOW_CLOSE_REQUESTED: out.emplace_back(event::CloseRequested{}); break;
