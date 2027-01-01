@@ -2,7 +2,9 @@
 #include "brezel/platform/clock.hpp"
 #include "brezel/platform/input.hpp"
 #include "brezel/platform/window.hpp"
+#include "brezel/assets/gltf.hpp"
 #include "brezel/core/math.hpp"
+#include "brezel/scene/fly_camera.hpp"
 #include "brezel/rhi/context.hpp"
 #include "brezel/rhi/mesh.hpp"
 #include "brezel/rhi/pipeline.hpp"
@@ -214,9 +216,32 @@ int main(int argc, char** argv) {
         return 1;
     }
 
+    auto suzanne = load_gltf(std::filesystem::path(BREZEL_ASSET_DIR) / "models" / "suzanne" / "Suzanne.gltf");
+    if (!suzanne) {
+        BREZEL_ERROR("sandbox", "{}", suzanne.error().message);
+        return 1;
+    }
+    std::vector<std::pair<rhi::Mesh, vec4>> suzanne_meshes; // one GPU mesh and base colour per glTF primitive
+    for (const auto& primitive : suzanne->primitives) {
+        auto mesh = rhi::Mesh::create(context, primitive.mesh);
+        if (!mesh) {
+            BREZEL_ERROR("sandbox", "{}", mesh.error().message);
+            return 1;
+        }
+        suzanne_meshes.emplace_back(std::move(*mesh), primitive.base_color);
+    }
+
+    // Start looking at the scene from above and to the side.
+    FlyCamera camera;
+    camera.position = vec3(3.2f, 2.6f, 4.2f);
+    const vec3 to_scene = vec3(0.0f, 0.6f, 0.0f) - camera.position;
+    camera.yaw = std::atan2(to_scene.x, -to_scene.z);
+    camera.pitch = std::asin(to_scene.y / glm::length(to_scene));
+
     FrameClock clock;
     InputState input;
     bool running = true;
+    bool looking = false;
     int frame = 0;
     double title_timer = 0.0;
 
@@ -232,6 +257,14 @@ int main(int argc, char** argv) {
         }
 
         if (input.pressed(brezel::Key::Escape)) running = false;
+
+        // Hold the right mouse button to look around; the cursor is captured while you do.
+        const bool want_look = input.down(MouseButton::Right);
+        if (want_look != looking) {
+            looking = want_look;
+            window->set_relative_mouse(looking);
+        }
+        camera.update(input, static_cast<float>(dt), looking);
         if (verbose && input.pressed(brezel::MouseButton::Left))
             BREZEL_INFO("sandbox", "click at {:.0f}, {:.0f}", input.mouse_x(), input.mouse_y());
 
@@ -254,9 +287,7 @@ int main(int argc, char** argv) {
         if (const auto target = swap.begin_frame()) {
             const auto t = static_cast<float>(clock.total_seconds());
             const float aspect = static_cast<float>(target->extent.width) / static_cast<float>(target->extent.height);
-            const mat4 view_projection =
-                perspective_reverse_z(glm::radians(60.0f), aspect, 0.1f, 100.0f) *
-                glm::lookAt(vec3(3.2f, 2.6f, 4.2f), vec3(0.0f, 0.5f, 0.0f), vec3(0.0f, 1.0f, 0.0f));
+            const mat4 view_projection = camera.projection(aspect) * camera.view();
             const vec3 light = glm::normalize(vec3(0.5f, 0.8f, 0.3f));
 
             // Uniform scale and rotation only, so the light can be rotated into object space on the CPU.
@@ -276,7 +307,8 @@ int main(int argc, char** argv) {
             // Drawn near to far-ish on purpose mixed up: the depth buffer, not the order, decides what is visible.
             draw(*cube, vec3(1.1f, 0.35f, 0.5f), 0.7f, -t * 0.5f, vec3(0.9f, 0.55f, 0.2f));
             draw(*ground, vec3(0.0f), 1.0f, 0.0f, vec3(0.16f, 0.2f, 0.3f));
-            draw(*cube, vec3(0.0f, 0.5f, 0.0f), 1.0f, t * 0.8f, vec3(0.3f, 0.65f, 0.95f));
+            for (const auto& [mesh, base_color] : suzanne_meshes)
+                draw(mesh, vec3(0.0f, 0.85f, 0.0f), 0.65f, t * 0.8f, vec3(base_color) * vec3(0.95f, 0.8f, 0.7f));
             swap.end_rendering(*target);
 
             if (!screenshot_path.empty() && max_frames >= 0 && frame >= max_frames) swap.request_capture();

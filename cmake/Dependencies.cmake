@@ -59,6 +59,20 @@ set(GLM_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(GLM_ENABLE_CXX_17 OFF CACHE BOOL "" FORCE)
 FetchContent_MakeAvailable(glm)
 
+# tinygltf: glTF 2.0 parsing (bundles its JSON and image decoders). Built as its own small library.
+set(TINYGLTF_BUILD_LOADER_EXAMPLE OFF CACHE BOOL "" FORCE)
+set(TINYGLTF_BUILD_GL_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(TINYGLTF_BUILD_VALIDATOR_EXAMPLE OFF CACHE BOOL "" FORCE)
+set(TINYGLTF_BUILD_BUILDER_EXAMPLE OFF CACHE BOOL "" FORCE)
+set(TINYGLTF_HEADER_ONLY OFF CACHE BOOL "" FORCE)
+set(TINYGLTF_INSTALL OFF CACHE BOOL "" FORCE)
+FetchContent_Declare(tinygltf
+    GIT_REPOSITORY https://github.com/syoyo/tinygltf.git
+    GIT_TAG v2.9.5
+    GIT_SHALLOW TRUE
+    SYSTEM)
+FetchContent_MakeAvailable(tinygltf)
+
 FetchContent_MakeAvailable(SDL3)
 
 # DXC compiles HLSL to SPIR-V. The copy in the Windows SDK is built without SPIR-V output, so fetch the official

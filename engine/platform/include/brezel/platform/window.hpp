@@ -71,6 +71,9 @@ public:
     void pixel_size(i32& width, i32& height) const;
     float content_scale() const;
 
+    // Hides and captures the cursor so mouse motion keeps coming as deltas (for camera look).
+    void set_relative_mouse(bool enabled);
+
     void set_title(const std::string& title);
 
     // Vulkan support. Handles cross this API as opaque integers so the platform module needs no Vulkan headers.
