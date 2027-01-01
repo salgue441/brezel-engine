@@ -225,7 +225,9 @@ int main(int argc, char** argv) {
 
         if (max_frames >= 0 && ++frame >= max_frames) running = false;
 
-        if (vs->reload_if_changed() | ps->reload_if_changed()) {
+        const bool vs_reloaded = vs->reload_if_changed();
+        const bool ps_reloaded = ps->reload_if_changed();
+        if (vs_reloaded || ps_reloaded) {
             if (auto rebuilt = build_pipeline()) pipeline = std::move(rebuilt);
             else BREZEL_ERROR("editor", "{}", rebuilt.error().message);
         }
