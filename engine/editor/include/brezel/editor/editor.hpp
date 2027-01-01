@@ -8,6 +8,7 @@
 
 #include <filesystem>
 #include <string>
+#include <string_view>
 
 namespace brezel::editor {
 
@@ -36,6 +37,10 @@ public:
     void new_scene();
     Result<void> save_scene();
     Result<void> load_scene();
+
+    // Runs one line typed into the console and logs what it did (echo under the category "term"). Commands: help,
+    // clear, new, save [path], load [path], entities, select NAME, delete.
+    void run_command(std::string_view line);
 };
 
 } // namespace brezel::editor

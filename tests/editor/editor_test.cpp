@@ -147,6 +147,93 @@ TEST_CASE("the console keeps log lines and drops the oldest past its capacity") 
     set_log_level(before);
 }
 
+namespace {
+std::vector<ConsoleLine> lines_of(const Editor& ed) {
+    std::vector<ConsoleLine> out;
+    ed.console.visit([&](const ConsoleLine& line) { out.push_back(line); });
+    return out;
+}
+} // namespace
+
+TEST_CASE("console lines carry a timestamp that does not go backwards") {
+    const LogLevel before = log_level();
+    set_log_level(LogLevel::info);
+    Editor ed(default_components());
+    BREZEL_INFO("t", "first");
+    BREZEL_INFO("t", "second");
+    const auto lines = lines_of(ed);
+    REQUIRE(lines.size() == 2);
+    CHECK(lines[0].seconds >= 0.0);
+    CHECK(lines[1].seconds >= lines[0].seconds);
+    set_log_level(before);
+}
+
+TEST_CASE("typed commands echo themselves and report what they did") {
+    const LogLevel before = log_level();
+    set_log_level(LogLevel::info);
+    Editor ed(default_components());
+    const Entity a = ed.create_entity();
+    ed.world.get<Name>(a).value = "Lamp";
+    ed.create_entity(a);
+
+    ed.run_command("  entities  ");
+    const auto lines = lines_of(ed);
+    REQUIRE(lines.size() >= 3);
+    CHECK(lines[0].category == "term");
+    CHECK(lines[0].message == "> entities"); // trimmed
+    CHECK(lines.back().message == "2 entities");
+    set_log_level(before);
+}
+
+TEST_CASE("select and delete commands act on entities by name") {
+    const LogLevel before = log_level();
+    set_log_level(LogLevel::info);
+    Editor ed(default_components());
+    const Entity a = ed.create_entity();
+    ed.world.get<Name>(a).value = "Lamp";
+    ed.selected = null_entity;
+
+    ed.run_command("select Lamp");
+    CHECK(ed.selected == a);
+    ed.run_command("delete");
+    CHECK_FALSE(ed.world.valid(a));
+
+    ed.console.clear();
+    ed.run_command("select Nobody");
+    const auto lines = lines_of(ed);
+    REQUIRE_FALSE(lines.empty());
+    CHECK(lines.back().level == LogLevel::error);
+    set_log_level(before);
+}
+
+TEST_CASE("an unknown command is an error that points to help; blank input does nothing") {
+    const LogLevel before = log_level();
+    set_log_level(LogLevel::info);
+    Editor ed(default_components());
+    ed.run_command("   ");
+    CHECK(lines_of(ed).empty());
+
+    ed.run_command("frobnicate now");
+    const auto lines = lines_of(ed);
+    REQUIRE(lines.size() == 2);
+    CHECK(lines[1].level == LogLevel::error);
+    CHECK(lines[1].message.find("frobnicate") != std::string::npos);
+    CHECK(lines[1].message.find("help") != std::string::npos);
+    set_log_level(before);
+}
+
+TEST_CASE("the clear and new commands empty the console and the scene") {
+    const LogLevel before = log_level();
+    set_log_level(LogLevel::info);
+    Editor ed(default_components());
+    ed.create_entity();
+    ed.run_command("new");
+    CHECK(ed.world.size() == 0);
+    ed.run_command("clear");
+    CHECK(lines_of(ed).empty());
+    set_log_level(before);
+}
+
 TEST_CASE("a console stops receiving lines once it is destroyed") {
     const LogLevel before = log_level();
     set_log_level(LogLevel::info);

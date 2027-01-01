@@ -43,4 +43,59 @@ Result<void> Editor::load_scene() {
     return result;
 }
 
+void Editor::run_command(std::string_view line) {
+    const auto first = line.find_first_not_of(" \t");
+    if (first == std::string_view::npos) return;
+    line = line.substr(first, line.find_last_not_of(" \t") - first + 1);
+    BREZEL_INFO("term", "> {}", line);
+
+    const auto space = line.find_first_of(" \t");
+    const std::string_view command = line.substr(0, space);
+    std::string_view argument;
+    if (space != std::string_view::npos) {
+        argument = line.substr(space);
+        argument = argument.substr(argument.find_first_not_of(" \t"));
+    }
+
+    if (command == "help") {
+        BREZEL_INFO("cmd", "help               this list");
+        BREZEL_INFO("cmd", "clear              empty the console");
+        BREZEL_INFO("cmd", "new                start an empty scene");
+        BREZEL_INFO("cmd", "save [path]        save the scene (to the current path if none is given)");
+        BREZEL_INFO("cmd", "load [path]        load a scene");
+        BREZEL_INFO("cmd", "entities           list the entities");
+        BREZEL_INFO("cmd", "select NAME        select the entity with that name");
+        BREZEL_INFO("cmd", "delete             delete the selected entity");
+    } else if (command == "clear") {
+        console.clear();
+    } else if (command == "new") {
+        new_scene();
+        BREZEL_INFO("cmd", "empty scene");
+    } else if (command == "save" || command == "load") {
+        if (!argument.empty()) scene_path = std::string(argument);
+        if (command == "save") (void)save_scene();
+        else (void)load_scene();
+    } else if (command == "entities") {
+        usize count = 0;
+        const auto print = [&](auto&& self, Entity e, int depth) -> void {
+            ++count;
+            BREZEL_INFO("cmd", "{:{}}{}", "", depth * 2, world.get<Name>(e).value);
+            for (const Entity child : world.children(e)) self(self, child, depth + 1);
+        };
+        for (const Entity root : world.roots()) print(print, root, 0);
+        BREZEL_INFO("cmd", "{} entities", count);
+    } else if (command == "select") {
+        Entity found = null_entity;
+        for (const Entity e : world.registry().view<Name>())
+            if (world.get<Name>(e).value == argument) found = e;
+        if (found == null_entity) BREZEL_ERROR("cmd", "no entity named '{}'", argument);
+        else selected = found;
+    } else if (command == "delete") {
+        if (has_selection()) delete_entity(selected);
+        else BREZEL_ERROR("cmd", "nothing is selected");
+    } else {
+        BREZEL_ERROR("cmd", "unknown command '{}' (try 'help')", command);
+    }
+}
+
 } // namespace brezel::editor

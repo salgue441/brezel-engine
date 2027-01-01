@@ -1,5 +1,6 @@
 add_library(brezel_editor
     src/console.cpp
+    src/console_panel.cpp
     src/editor.cpp
     src/inspector.cpp
     src/panels.cpp)

@@ -73,26 +73,6 @@ void draw_node(Editor& editor, Entity entity, PendingEdits& pending) {
     ImGui::PopID();
 }
 
-ImVec4 level_colour(LogLevel level) {
-    const auto& p = ui::palette();
-    const float* c = level == LogLevel::error  ? p.danger
-                     : level == LogLevel::warn ? p.warning
-                     : level == LogLevel::info ? nullptr
-                                               : p.text_dim;
-    if (!c) return ImGui::GetStyle().Colors[ImGuiCol_Text];
-    return {c[0], c[1], c[2], c[3]};
-}
-
-const char* level_name(LogLevel level) {
-    switch (level) {
-    case LogLevel::trace: return "trace";
-    case LogLevel::info: return "info";
-    case LogLevel::warn: return "warn";
-    case LogLevel::error: return "error";
-    }
-    return "";
-}
-
 } // namespace
 
 void draw_menu_bar(Editor& editor) {
@@ -163,40 +143,6 @@ void draw_hierarchy(Editor& editor) {
         }
         if (pending.add_child) editor.create_entity(pending.add_child_to);
         if (pending.remove != null_entity) editor.delete_entity(pending.remove);
-    }
-    ImGui::End();
-}
-
-void draw_console(Editor& editor) {
-    const std::string title = std::string(ui::icon::terminal) + "  Console###console";
-    if (ImGui::Begin(title.c_str())) {
-        static bool show_info = true;
-        static bool show_warn = true;
-        static bool show_error = true;
-        if (ImGui::Button("Clear")) editor.console.clear();
-        ImGui::SameLine();
-        ImGui::Checkbox("Info", &show_info);
-        ImGui::SameLine();
-        ImGui::Checkbox("Warnings", &show_warn);
-        ImGui::SameLine();
-        ImGui::Checkbox("Errors", &show_error);
-        ImGui::Separator();
-
-        static u64 last_revision = 0;
-        if (ImGui::BeginChild("##lines", ImVec2(0, 0), ImGuiChildFlags_None, ImGuiWindowFlags_HorizontalScrollbar)) {
-            editor.console.visit([&](const ConsoleLine& line) {
-                const bool shown = line.level == LogLevel::error ? show_error : line.level == LogLevel::warn ? show_warn : show_info;
-                if (!shown) return;
-                ImGui::PushStyleColor(ImGuiCol_Text, level_colour(line.level));
-                ImGui::Text("%-5s [%s] %s", level_name(line.level), line.category.c_str(), line.message.c_str());
-                ImGui::PopStyleColor();
-            });
-            // Follow new lines, unless the user scrolled up to read something.
-            const u64 revision = editor.console.revision();
-            if (revision != last_revision && ImGui::GetScrollY() >= ImGui::GetScrollMaxY() - 4.0f) ImGui::SetScrollHereY(1.0f);
-            last_revision = revision;
-        }
-        ImGui::EndChild();
     }
     ImGui::End();
 }
