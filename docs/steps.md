@@ -25,7 +25,7 @@ The roadmap's milestones broken into steps small enough to finish and commit one
 - [x] 2.1 Job system (one shared queue, waiting threads run jobs; per-thread queues with stealing only if a profile asks for it)
 - [x] 2.2 Reflection (macros and a builder) and serialisation (JSON text; enums by name, attributes for the inspector; components are created by name in 2.3)
 - [x] 2.3 `World` (EnTT), transforms and hierarchy (Name, Transform, Relationship; stable root order; reparenting can keep the world transform)
-- [ ] 2.4 Scene save and load
+- [x] 2.4 Scene save and load (JSON, components by reflected name, atomic file writes, a failed load leaves the world untouched)
 - [ ] 2.5 Editor app: dock layout, viewport host, hierarchy, inspector, console
 - [ ] 2.6 Gizmos, GPU picking, undo and redo
 - [ ] 2.7 UI U1 to U3: `brezel::ui` widgets, property grid, workspaces
