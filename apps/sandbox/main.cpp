@@ -4,15 +4,69 @@
 #include "brezel/platform/window.hpp"
 #include "brezel/rhi/context.hpp"
 #include "brezel/rhi/resources.hpp"
+#include "brezel/rhi/shader.hpp"
 #include "brezel/rhi/swapchain.hpp"
 
 #include <chrono>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <format>
+#include <fstream>
+#include <iterator>
 #include <thread>
+#include <utility>
 #include <vector>
+
+// Compiles the sample shaders, then edits a copy on disk to prove hot reload replaces the module, and that a broken
+// edit keeps the last good one.
+static bool shader_selftest(const brezel::rhi::Context& gpu) {
+    namespace fs = std::filesystem;
+    using brezel::rhi::ShaderStage;
+
+    for (const auto& [entry, stage] : {std::pair{"vs_main", ShaderStage::vertex}, std::pair{"ps_main", ShaderStage::fragment}}) {
+        auto shader = brezel::rhi::HotShader::create(gpu, {fs::path(BREZEL_SHADER_DIR) / "triangle.hlsl", entry, stage});
+        if (!shader) {
+            BREZEL_ERROR("selftest", "{}", shader.error().message);
+            return false;
+        }
+    }
+
+    const fs::path copy = fs::temp_directory_path() / "brezel_hot.hlsl";
+    fs::copy_file(fs::path(BREZEL_SHADER_DIR) / "triangle.hlsl", copy, fs::copy_options::overwrite_existing);
+    auto hot = brezel::rhi::HotShader::create(gpu, {copy, "ps_main", ShaderStage::fragment});
+    if (!hot) {
+        BREZEL_ERROR("selftest", "{}", hot.error().message);
+        return false;
+    }
+
+    auto rewrite = [&](const std::string& find, const std::string& replace) {
+        std::ifstream in(copy);
+        std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        in.close();
+        text.replace(text.find(find), find.size(), replace);
+        std::ofstream(copy) << text;
+        fs::last_write_time(copy, fs::last_write_time(copy) + std::chrono::seconds(2)); // mtime granularity
+    };
+
+    rewrite("float4(input.color, 1.0)", "float4(input.color * 0.5, 1.0)");
+    if (!hot->reload_if_changed() || hot->version() != 2) {
+        BREZEL_ERROR("selftest", "hot reload did not pick up a valid edit");
+        return false;
+    }
+
+    const VkShaderModule good = hot->handle();
+    rewrite("input.color * 0.5", "input.colour_typo");
+    if (hot->reload_if_changed() || hot->handle() != good || hot->version() != 2) {
+        BREZEL_ERROR("selftest", "a broken edit replaced the working shader");
+        return false;
+    }
+
+    fs::remove(copy);
+    BREZEL_INFO("selftest", "shaders compile, hot reload ok, broken edit rejected");
+    return true;
+}
 
 // Round-trips data through a device-local buffer and creates an image; proves the allocator path on real hardware.
 static bool rhi_selftest(const brezel::rhi::Context& gpu) {
@@ -43,7 +97,7 @@ static bool rhi_selftest(const brezel::rhi::Context& gpu) {
 
     BREZEL_INFO("selftest", "buffer round trip of {} bytes ok, {}x{} image ok", data.size(), image->extent().width,
                 image->extent().height);
-    return true;
+    return shader_selftest(gpu);
 }
 
 int main(int argc, char** argv) {
