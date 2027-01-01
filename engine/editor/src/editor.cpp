@@ -9,6 +9,7 @@ namespace brezel::editor {
 Entity Editor::create_entity(Entity parent) {
     if (parent != null_entity && !world.valid(parent)) parent = null_entity;
     selected = world.create("Entity", parent);
+    mark_changed();
     return selected;
 }
 
@@ -16,14 +17,95 @@ void Editor::delete_entity(Entity entity) {
     if (!world.valid(entity)) return;
     if (selected != null_entity && (selected == entity || world.is_ancestor(entity, selected))) selected = null_entity;
     world.destroy(entity);
+    mark_changed();
 }
 
-bool Editor::reparent(Entity child, Entity parent) { return world.set_parent(child, parent, /*keep_world=*/true); }
+bool Editor::reparent(Entity child, Entity parent) {
+    const bool moved = world.set_parent(child, parent, /*keep_world=*/true);
+    if (moved) mark_changed();
+    return moved;
+}
+
+Editor::Snapshot Editor::take_snapshot() const {
+    Snapshot snapshot;
+    snapshot.scene = save_world(world, components, 0);
+    if (has_selection()) {
+        const auto order = save_order(world);
+        for (usize i = 0; i < order.size(); ++i)
+            if (order[i] == selected) snapshot.selected = static_cast<i64>(i);
+    }
+    return snapshot;
+}
+
+void Editor::restore(const Snapshot& snapshot) {
+    if (!load_world(world, snapshot.scene, components)) return; // a snapshot we wrote ourselves; keep the scene if not
+    selected = null_entity;
+    if (snapshot.selected >= 0) {
+        const auto order = save_order(world);
+        if (static_cast<usize>(snapshot.selected) < order.size()) selected = order[static_cast<usize>(snapshot.selected)];
+    }
+}
+
+void Editor::mark_changed() {
+    dirty_ = true;
+    idle_ = 0.0;
+}
+
+void Editor::commit() {
+    if (!dirty_) return;
+    dirty_ = false;
+    idle_ = 0.0;
+    Snapshot now = take_snapshot();
+    if (now.scene == committed_.scene) return; // edited and put back: nothing to undo
+    undo_.push_back(std::move(committed_));
+    if (undo_.size() > kMaxUndoSteps) undo_.erase(undo_.begin());
+    committed_ = std::move(now);
+    redo_.clear();
+}
+
+void Editor::tick(double dt_seconds, bool pointer_down) {
+    if (!dirty_) return;
+    if (pointer_down) {
+        idle_ = 0.0; // a drag is still going
+        return;
+    }
+    idle_ += dt_seconds;
+    if (idle_ >= kSettleSeconds) commit();
+}
+
+bool Editor::undo() {
+    commit(); // edits that have not settled yet are the step being undone
+    if (undo_.empty()) return false;
+    redo_.push_back(std::move(committed_));
+    committed_ = std::move(undo_.back());
+    undo_.pop_back();
+    restore(committed_);
+    return true;
+}
+
+bool Editor::redo() {
+    commit();
+    if (redo_.empty()) return false;
+    undo_.push_back(std::move(committed_));
+    committed_ = std::move(redo_.back());
+    redo_.pop_back();
+    restore(committed_);
+    return true;
+}
+
+void Editor::reset_history() {
+    undo_.clear();
+    redo_.clear();
+    dirty_ = false;
+    idle_ = 0.0;
+    committed_ = take_snapshot();
+}
 
 void Editor::new_scene() {
     world = World();
     selected = null_entity;
     status = "New scene";
+    reset_history();
 }
 
 Result<void> Editor::save_scene() {
@@ -36,7 +118,10 @@ Result<void> Editor::save_scene() {
 
 Result<void> Editor::load_scene() {
     auto result = load_world_file(world, scene_path, components);
-    if (result) selected = null_entity; // the old entity handles are gone
+    if (result) {
+        selected = null_entity; // the old entity handles are gone
+        reset_history();
+    }
     status = result ? std::format("Loaded {}", scene_path.string()) : result.error().message;
     if (result) BREZEL_INFO("editor", "loaded {}", scene_path.string());
     else BREZEL_ERROR("editor", "{}", result.error().message);

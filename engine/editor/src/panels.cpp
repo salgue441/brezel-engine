@@ -100,6 +100,9 @@ void draw_menu_bar(Editor& editor) {
         ImGui::EndMenu();
     }
     if (ImGui::BeginMenu("Edit")) {
+        if (ImGui::MenuItem("Undo", "Ctrl+Z", false, editor.can_undo())) editor.undo();
+        if (ImGui::MenuItem("Redo", "Ctrl+Y", false, editor.can_redo())) editor.redo();
+        ImGui::Separator();
         if (ImGui::MenuItem("Add entity")) editor.create_entity(editor.has_selection() ? editor.selected : null_entity);
         if (ImGui::MenuItem("Delete entity", nullptr, false, editor.has_selection())) editor.delete_entity(editor.selected);
         ImGui::EndMenu();

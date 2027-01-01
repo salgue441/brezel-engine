@@ -222,7 +222,7 @@ void draw_inspector(Editor& editor) {
         } else {
             const Entity entity = editor.selected;
             ImGui::SetNextItemWidth(-FLT_MIN);
-            input_string("##name", editor.world.get<Name>(entity).value);
+            if (input_string("##name", editor.world.get<Name>(entity).value)) editor.mark_changed();
             ImGui::Spacing();
 
             const ComponentRegistry::Entry* to_remove = nullptr;
@@ -241,12 +241,16 @@ void draw_inspector(Editor& editor) {
                     ImGui::TableSetupColumn("label", ImGuiTableColumnFlags_WidthStretch, 0.4f);
                     ImGui::TableSetupColumn("value", ImGuiTableColumnFlags_WidthStretch, 0.6f);
                     for (const auto& field : entry.type->fields)
-                        draw_row(display_name(field.name), field.desc, field.access(component), &field);
+                        if (draw_row(display_name(field.name), field.desc, field.access(component), &field))
+                            editor.mark_changed();
                     ImGui::EndTable();
                 }
                 ImGui::PopID();
             }
-            if (to_remove) to_remove->remove(editor.world.registry(), entity);
+            if (to_remove) {
+                to_remove->remove(editor.world.registry(), entity);
+                editor.mark_changed();
+            }
 
             ImGui::Spacing();
             if (ImGui::Button("Add component", ImVec2(-FLT_MIN, 0.0f))) ImGui::OpenPopup("add_component");
@@ -255,7 +259,10 @@ void draw_inspector(Editor& editor) {
                 for (const auto& entry : editor.components.entries()) {
                     if (entry.get(editor.world.registry(), entity)) continue;
                     any = true;
-                    if (ImGui::MenuItem(entry.type->name.c_str())) entry.add(editor.world.registry(), entity);
+                    if (ImGui::MenuItem(entry.type->name.c_str())) {
+                        entry.add(editor.world.registry(), entity);
+                        editor.mark_changed();
+                    }
                 }
                 if (!any) ImGui::TextDisabled("Every component is already on this entity.");
                 ImGui::EndPopup();

@@ -234,6 +234,65 @@ TEST_CASE("the clear and new commands empty the console and the scene") {
     set_log_level(before);
 }
 
+TEST_CASE("undo and redo step through structural edits") {
+    Editor ed(default_components());
+    CHECK_FALSE(ed.can_undo());
+
+    ed.create_entity();
+    ed.commit_now();
+    ed.create_entity();
+    ed.commit_now();
+    CHECK(ed.world.size() == 2);
+
+    CHECK(ed.undo());
+    CHECK(ed.world.size() == 1);
+    CHECK(ed.can_redo());
+    CHECK(ed.undo());
+    CHECK(ed.world.size() == 0);
+    CHECK_FALSE(ed.undo());
+
+    CHECK(ed.redo());
+    CHECK(ed.redo());
+    CHECK(ed.world.size() == 2);
+    CHECK_FALSE(ed.redo());
+}
+
+TEST_CASE("a burst of edits is one step, and undo restores the selection") {
+    Editor ed(default_components());
+    const Entity e = ed.create_entity();
+    ed.commit_now();
+
+    for (int i = 1; i <= 10; ++i) {
+        ed.world.get<Name>(e).value = "Name" + std::to_string(i); // a drag or typing: many changes in a row
+        ed.mark_changed();
+        ed.tick(0.016, /*pointer_down=*/true); // still held: must not split the step
+    }
+    ed.tick(0.5, false); // released and settled
+    CHECK(ed.undo());
+    REQUIRE(ed.has_selection());
+    CHECK(ed.world.get<Name>(ed.selected).value == "Entity"); // one undo undid the whole burst
+}
+
+TEST_CASE("a new edit clears what could have been redone") {
+    Editor ed(default_components());
+    ed.create_entity();
+    ed.commit_now();
+    REQUIRE(ed.undo());
+    REQUIRE(ed.can_redo());
+    ed.create_entity();
+    ed.commit_now();
+    CHECK_FALSE(ed.can_redo());
+}
+
+TEST_CASE("new scene starts a fresh history") {
+    Editor ed(default_components());
+    ed.create_entity();
+    ed.commit_now();
+    ed.new_scene();
+    CHECK_FALSE(ed.can_undo());
+    CHECK_FALSE(ed.can_redo());
+}
+
 TEST_CASE("a console stops receiving lines once it is destroyed") {
     const LogLevel before = log_level();
     set_log_level(LogLevel::info);
