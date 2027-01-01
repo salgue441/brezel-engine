@@ -3,8 +3,10 @@
 #include "brezel/platform/input.hpp"
 #include "brezel/platform/window.hpp"
 #include "brezel/rhi/context.hpp"
+#include "brezel/rhi/swapchain.hpp"
 
 #include <chrono>
+#include <cmath>
 #include <cstdlib>
 #include <cstring>
 #include <format>
@@ -27,6 +29,12 @@ int main(int argc, char** argv) {
     auto gpu = brezel::rhi::Context::create(*window);
     if (!gpu) {
         BREZEL_ERROR("sandbox", "{}", gpu.error().message);
+        return 1;
+    }
+
+    auto swapchain = brezel::rhi::Swapchain::create(**gpu, *window);
+    if (!swapchain) {
+        BREZEL_ERROR("sandbox", "{}", swapchain.error().message);
         return 1;
     }
 
@@ -59,8 +67,14 @@ int main(int argc, char** argv) {
 
         if (max_frames >= 0 && ++frame >= max_frames) running = false;
 
-        // No renderer yet, so there is no vsync to pace the loop; yield instead of spinning a core.
-        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        // Presentation paces the loop (vsync); a minimised window has nothing to present, so yield instead.
+        if (const auto target = (*swapchain)->begin_frame()) {
+            const auto t = static_cast<float>(clock.total_seconds());
+            (*swapchain)->clear(*target, {0.06f + 0.04f * std::sin(t), 0.08f, 0.14f + 0.06f * std::cos(t * 0.7f), 1.0f});
+            (*swapchain)->end_frame();
+        } else {
+            std::this_thread::sleep_for(std::chrono::milliseconds(16));
+        }
     }
 
     BREZEL_INFO("sandbox", "bye after {:.2f}s", clock.total_seconds());
