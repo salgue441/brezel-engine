@@ -5,20 +5,21 @@ The roadmap's milestones broken into steps small enough to finish and commit one
 ## M0: Foundation
 - [x] 0.1 Repo skeleton: CMake (C++23), presets, `.clang-format`, `.gitignore`, LICENSE, README
 - [x] 0.2 `core`: assert, logging, error type (`std::expected`), types and handles, arena allocator, tests
-- [x] 0.3 `platform`: SDL3 window, event pump, keyboard and mouse state, high-resolution timer
+- [x] 0.3 `platform`: SDL3 window, event queue (keyboard, mouse, resize, close), frame clock
+- [x] 0.8 `platform`: polled input state and action mapping (needed by the fly camera in M1)
 - [x] 0.4 `sandbox` app: opens a window, logs events, clean shutdown
 - [x] 0.5 CI: Windows (MSVC), Linux (Clang, GCC), build and test
 - [x] 0.6 ADR-001 (conventions) and ADR-002 (build and dependency management)
 - [x] 0.7 Git workflow (`docs/workflow.md`) and commit-msg hook
 
 ## M1: First pixels
-- [ ] 1.1 RHI: Vulkan instance, device, queues, validation layers
-- [ ] 1.2 Swapchain, frame loop, clear colour, resize handling
-- [ ] 1.3 Buffers, images, VMA, upload path
-- [ ] 1.4 DXC shader build step and shader hot reload
-- [ ] 1.5 Triangle, then indexed mesh with depth buffer (reverse-Z)
-- [ ] 1.6 glTF loading (fastgltf), basic lit material, fly camera
-- [ ] 1.7 UI U0: ImGui docking with stock backend, theme tokens, custom font and icons, frame-time panel
+- [x] 1.1 RHI: Vulkan instance, device, queues, validation layers (layer support is coded but untested: the validation layer is not installed on the dev machine)
+- [x] 1.2 Swapchain, frame loop, clear colour, resize handling (two frames in flight; resize and minimise paths are coded but were not exercised by an automated test, and validation is off on the dev machine)
+- [x] 1.3 Buffers, images, VMA, upload path (verified on the GPU by `sandbox --rhi-selftest`; CI has no GPU, so it only checks that this builds; image upload comes with textures in M2)
+- [x] 1.4 DXC shader compile and shader hot reload (compiled at run time by the fetched official DXC; precompiling to .spv for shipping builds is deferred; hot reload watches only the shader file, not its includes)
+- [x] 1.5 Triangle, then indexed mesh with depth buffer (reverse-Z) (went straight to indexed meshes: cubes and a plane, lit by one directional light through push constants; checked by a captured frame from `sandbox --screenshot`)
+- [x] 1.6 glTF loading, basic lit material, fly camera (tinygltf rather than fastgltf, for a simpler build; materials are a base colour only, textures arrive with the material system in M2; the camera is in `engine/scene`, hold the right mouse button to look)
+- [x] 1.7 UI U0: ImGui docking with stock backend, theme tokens, custom font and icons, frame-time panel (`engine/ui`; the borderless window from the U0 plan and hot-reloaded `theme.json` are not done yet: tokens are a C++ struct for now, and the window keeps its OS frame)
 
 ## M2: World and editor shell
 - [ ] 2.1 Job system

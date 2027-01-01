@@ -16,8 +16,12 @@ Requirements: CMake 3.28+, Ninja, a C++23 compiler (MSVC 19.40+, GCC 14+, or Cla
 cmake --preset dev-debug
 cmake --build --preset dev-debug
 ctest --preset dev-debug
-build/dev-debug/bin/sandbox        # opens a window; Esc to quit
+build/dev-debug/bin/sandbox        # a lit scene with a fly camera and a performance panel; Esc to quit
 ```
+
+Sandbox controls: hold the right mouse button and move the mouse to look, `WASD` to move, `Q` and `E` to go down and up, `Shift` to go faster. Useful flags: `--frames N` exits after N frames, `--screenshot FILE.bmp` saves the last frame, `--rhi-selftest` checks buffers, images and shader hot reload on the GPU. Edit `assets/shaders/mesh.hlsl` while it runs and the shader reloads.
+
+The sandbox needs a Vulkan 1.3 GPU. CI has none, so it only checks that everything builds and that the unit tests pass.
 
 On Windows, run from a "x64 Native Tools" prompt (or any shell where `cl` is on the path).
 
@@ -26,9 +30,14 @@ On Linux, SDL3 needs its usual development packages (X11 or Wayland, ALSA or Pul
 ## Layout
 
 ```
-engine/core        memory, logging, errors, handles
-engine/platform    window, events, frame clock (SDL3)
-apps/sandbox       smoke-test application
+engine/core        memory, logging, errors, handles, math
+engine/platform    window, input, events, frame clock, process launching (SDL3)
+engine/rhi         Vulkan: device, swapchain, buffers, images, pipelines, meshes, HLSL shaders with hot reload
+engine/scene       fly camera (the scene and ECS land in M2)
+engine/assets      glTF loading
+engine/ui          Dear ImGui docking with our theme, fonts and icons
+apps/sandbox       demo application used to exercise the engine
+assets/            shaders, fonts, sample models
 tests/             doctest unit tests
 docs/              plan and decision records
 ```

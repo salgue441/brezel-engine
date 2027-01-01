@@ -1,4 +1,6 @@
 add_library(brezel_platform
+    src/input.cpp
+    src/process.cpp
     src/window.cpp
     src/clock.cpp)
 add_library(brezel::platform ALIAS brezel_platform)

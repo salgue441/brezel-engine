@@ -20,6 +20,10 @@ include(Dependencies)
 
 add_subdirectory(engine/core)
 add_subdirectory(engine/platform)
+add_subdirectory(engine/rhi)
+add_subdirectory(engine/scene)
+add_subdirectory(engine/assets)
+add_subdirectory(engine/ui)
 
 if(BREZEL_BUILD_APPS)
     add_subdirectory(apps/sandbox)
