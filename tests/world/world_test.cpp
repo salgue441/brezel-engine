@@ -45,6 +45,88 @@ TEST_CASE("roots lists only parentless entities") {
     CHECK(roots[1] == r2);
 }
 
+TEST_CASE("roots keep their order after destroys and reparenting") {
+    World w;
+    const Entity a = w.create("a");
+    const Entity b = w.create("b");
+    const Entity c = w.create("c");
+    const Entity d = w.create("d");
+    w.destroy(b);
+    REQUIRE(w.roots().size() == 3);
+    CHECK(w.roots()[0] == a);
+    CHECK(w.roots()[1] == c);
+    CHECK(w.roots()[2] == d);
+
+    REQUIRE(w.set_parent(c, a));
+    REQUIRE(w.set_parent(c, null_entity)); // back to root: goes last
+    REQUIRE(w.roots().size() == 3);
+    CHECK(w.roots()[0] == a);
+    CHECK(w.roots()[1] == d);
+    CHECK(w.roots()[2] == c);
+    CHECK(w.size() == 3);
+}
+
+TEST_CASE("keep_world reparenting leaves the world position unchanged") {
+    World w;
+    const Entity parent = w.create("parent");
+    w.get<Transform>(parent).position = {10.0f, 0.0f, 0.0f};
+    w.get<Transform>(parent).scale = vec3(2.0f);
+    w.get<Transform>(parent).rotation = glm::angleAxis(glm::radians(30.0f), vec3(0.0f, 1.0f, 0.0f));
+    const Entity child = w.create("child");
+    w.get<Transform>(child).position = {3.0f, 1.0f, -2.0f};
+    w.get<Transform>(child).rotation = glm::angleAxis(glm::radians(50.0f), vec3(1.0f, 0.0f, 0.0f));
+
+    const mat4 before = w.world_matrix(child);
+    REQUIRE(w.set_parent(child, parent, true));
+    const mat4 after = w.world_matrix(child);
+    for (int c = 0; c < 4; ++c)
+        for (int r = 0; r < 4; ++r) CHECK(after[c][r] == doctest::Approx(before[c][r]).epsilon(1e-4));
+
+    // and back to the root
+    REQUIRE(w.set_parent(child, null_entity, true));
+    const mat4 again = w.world_matrix(child);
+    for (int c = 0; c < 4; ++c)
+        for (int r = 0; r < 4; ++r) CHECK(again[c][r] == doctest::Approx(before[c][r]).epsilon(1e-4));
+}
+
+TEST_CASE("without keep_world the local transform is kept") {
+    World w;
+    const Entity parent = w.create("parent");
+    w.get<Transform>(parent).position = {10.0f, 0.0f, 0.0f};
+    const Entity child = w.create("child");
+    w.get<Transform>(child).position = {1.0f, 0.0f, 0.0f};
+    REQUIRE(w.set_parent(child, parent));
+    CHECK(w.get<Transform>(child).position == vec3(1.0f, 0.0f, 0.0f));
+    CHECK(w.world_matrix(child)[3].x == doctest::Approx(11.0f));
+}
+
+TEST_CASE("Transform::from_matrix recovers position, rotation and scale") {
+    Transform t;
+    t.position = {1.0f, 2.0f, 3.0f};
+    t.rotation = glm::angleAxis(glm::radians(75.0f), glm::normalize(vec3(1.0f, 2.0f, 3.0f)));
+    t.scale = {2.0f, 0.5f, 3.0f};
+    const Transform back = Transform::from_matrix(t.matrix());
+    CHECK(back.position.x == doctest::Approx(1.0f));
+    CHECK(back.scale.x == doctest::Approx(2.0f));
+    CHECK(back.scale.y == doctest::Approx(0.5f));
+    CHECK(back.scale.z == doctest::Approx(3.0f));
+    CHECK(std::abs(glm::dot(back.rotation, t.rotation)) == doctest::Approx(1.0f).epsilon(1e-5)); // q and -q are the same
+}
+
+TEST_CASE("from_matrix handles a mirror and a collapsed axis") {
+    Transform mirror;
+    mirror.scale = {-1.0f, 1.0f, 1.0f};
+    const mat4 m = Transform::from_matrix(mirror.matrix()).matrix();
+    for (int c = 0; c < 4; ++c)
+        for (int r = 0; r < 4; ++r) CHECK(m[c][r] == doctest::Approx(mirror.matrix()[c][r]).epsilon(1e-5));
+
+    Transform flat;
+    flat.scale = {1.0f, 0.0f, 1.0f};
+    const Transform back = Transform::from_matrix(flat.matrix());
+    CHECK(back.scale.y == 0.0f);
+    CHECK(back.rotation == glm::quat(1.0f, 0.0f, 0.0f, 0.0f));
+}
+
 TEST_CASE("reparenting moves the entity out of the old parent") {
     World w;
     const Entity p1 = w.create("p1");
