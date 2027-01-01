@@ -13,7 +13,7 @@ The roadmap's milestones broken into steps small enough to finish and commit one
 - [x] 0.7 Git workflow (`docs/workflow.md`) and commit-msg hook
 
 ## M1: First pixels
-- [ ] 1.1 RHI: Vulkan instance, device, queues, validation layers
+- [x] 1.1 RHI: Vulkan instance, device, queues, validation layers (layer support is coded but untested: the validation layer is not installed on the dev machine)
 - [ ] 1.2 Swapchain, frame loop, clear colour, resize handling
 - [ ] 1.3 Buffers, images, VMA, upload path
 - [ ] 1.4 DXC shader build step and shader hot reload
