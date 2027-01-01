@@ -59,9 +59,13 @@ int main(int argc, char** argv) {
     std::string screenshot_path;
     std::string scene_to_open;
     std::string select_name; // --select NAME starts with that entity selected (handy for screenshots)
-    int max_frames = -1;     // --frames N exits after N frames; used by smoke runs
+    std::string focus_window; // --focus performance brings that panel's tab to the front
+    std::vector<std::string> startup_commands; // --run "COMMAND", repeatable: console commands to run once at start-up
+    int max_frames = -1;                       // --frames N exits after N frames; used by smoke runs
     for (int i = 1; i < argc; ++i) {
-        if (std::strcmp(argv[i], "--select") == 0 && i + 1 < argc) select_name = argv[++i];
+        if (std::strcmp(argv[i], "--run") == 0 && i + 1 < argc) startup_commands.emplace_back(argv[++i]);
+        else if (std::strcmp(argv[i], "--focus") == 0 && i + 1 < argc) focus_window = argv[++i];
+        else if (std::strcmp(argv[i], "--select") == 0 && i + 1 < argc) select_name = argv[++i];
         else if (std::strcmp(argv[i], "--frames") == 0 && i + 1 < argc) max_frames = std::atoi(argv[++i]);
         else if (std::strcmp(argv[i], "--screenshot") == 0 && i + 1 < argc) screenshot_path = argv[++i];
         else if (std::strcmp(argv[i], "--scene") == 0 && i + 1 < argc) scene_to_open = argv[++i];
@@ -98,6 +102,8 @@ int main(int argc, char** argv) {
     ui_desc.default_layout.right = {"###inspector", "###performance"};
     ui_desc.default_layout.bottom = {"###console"};
     ui_desc.default_layout.centre = {"###viewport"};
+    ui_desc.default_layout.side_fraction = 0.21f;
+    ui_desc.default_layout.bottom_fraction = 0.3f;
     auto ui_result = ui::Ui::create(*window, context, swap, ui_desc);
     if (!ui_result) {
         BREZEL_ERROR("editor", "{}", ui_result.error().message);
@@ -189,6 +195,8 @@ int main(int argc, char** argv) {
         if (!editor.has_selection()) BREZEL_WARN("editor", "--select: no entity named '{}'", select_name);
     }
 
+    for (const auto& command : startup_commands) editor.run_command(command);
+
     FlyCamera camera;
     camera.position = vec3(3.2f, 2.6f, 4.2f);
     const vec3 to_scene = vec3(0.0f, 0.6f, 0.0f) - camera.position;
@@ -202,6 +210,7 @@ int main(int argc, char** argv) {
     bool running = true;
     bool looking = false;
     int frame = 0;
+    int ticks = 0;
 
     BREZEL_INFO("editor", "ready on {}", context.info().name);
 
@@ -221,8 +230,9 @@ int main(int argc, char** argv) {
             window->set_relative_mouse(looking);
         }
         camera.update(looking ? input : no_input, static_cast<float>(dt), looking);
-        frame_history.push(static_cast<float>(dt * 1000.0));
+        if (++ticks > 2) frame_history.push(static_cast<float>(dt * 1000.0)); // the first ticks are not real frames
 
+        if (!focus_window.empty() && frame == 10) ui.focus_window("###" + focus_window);
         if (max_frames >= 0 && ++frame >= max_frames) running = false;
 
         const bool vs_reloaded = vs->reload_if_changed();

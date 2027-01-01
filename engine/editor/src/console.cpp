@@ -9,7 +9,8 @@ Console::~Console() { set_log_sink(nullptr, nullptr); }
 void Console::sink(LogLevel level, std::string_view category, std::string_view message, void* self) {
     auto& console = *static_cast<Console*>(self);
     std::lock_guard lock(console.mutex_);
-    console.lines_.push_back({level, std::string(category), std::string(message)});
+    const std::chrono::duration<double> elapsed = std::chrono::steady_clock::now() - console.start_;
+    console.lines_.push_back({level, std::string(category), std::string(message), elapsed.count()});
     if (console.lines_.size() > console.capacity_) console.lines_.pop_front();
     ++console.revision_;
 }

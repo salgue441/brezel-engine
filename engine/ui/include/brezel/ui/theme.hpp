@@ -13,6 +13,8 @@ struct Theme {
     u32 raised = 0x21242c;  // controls at rest, table headers
     u32 overlay = 0x2a2e38; // popups, hovered controls
     u32 border = 0x2d313b;
+    u32 terminal = 0x0c0d11; // the console's background, a step darker than the panels
+    u32 grid = 0x2a2e38;     // grid lines in graphs
 
     // Text
     u32 text = 0xe7e9ef;
@@ -56,6 +58,15 @@ struct Palette {
     float danger[4]{};
     float accent[4]{};
     float text_dim[4]{};
+    float text[4]{};
+    float panel[4]{};
+    float raised[4]{};
+    float border[4]{};
+    float terminal[4]{};
+    float grid[4]{};
+    float axis_x[4]{};
+    float axis_y[4]{};
+    float axis_z[4]{};
 };
 const Palette& palette(); // filled by apply_theme
 

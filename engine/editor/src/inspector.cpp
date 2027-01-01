@@ -8,6 +8,8 @@
 #include <algorithm>
 #include <cctype>
 #include <cfloat>
+#include <cmath>
+#include <cstdio>
 #include <format>
 #include <string>
 
@@ -49,6 +51,39 @@ std::string display_name(const std::string& field) {
     return out;
 }
 
+// `n` drag fields side by side, filling the column. Each has a thin bar in its axis colour at the left edge and its axis
+// letter in front of the number, so X, Y and Z can be told apart without reading a label.
+bool draw_vector(float* values, int n, float speed, int decimals) {
+    const ui::Palette& pal = ui::palette();
+    const ImGuiStyle& style = ImGui::GetStyle();
+    const float dpi = style.FontScaleDpi;
+    const float gap = style.ItemInnerSpacing.x;
+    const float each = (ImGui::GetContentRegionAvail().x - gap * static_cast<float>(n - 1)) / static_cast<float>(n);
+    const float* tints[] = {pal.axis_x, pal.axis_y, pal.axis_z, pal.text_dim};
+    const char letters[] = {'X', 'Y', 'Z', 'W'};
+    const bool letters_fit = each >= 64.0f * dpi; // a narrow inspector shows just the numbers and the coloured bars
+
+    bool changed = false;
+    for (int i = 0; i < n; ++i) {
+        if (i > 0) ImGui::SameLine(0.0f, gap);
+        char format[16];
+        if (letters_fit) std::snprintf(format, sizeof(format), "%c %%.%df", letters[i], decimals);
+        else std::snprintf(format, sizeof(format), "%%.%df", decimals);
+
+        ImGui::PushID(i);
+        ImGui::SetNextItemWidth(each);
+        const ImVec2 origin = ImGui::GetCursorScreenPos();
+        changed |= ImGui::DragFloat("##c", &values[i], speed, 0.0f, 0.0f, format);
+        const float height = ImGui::GetItemRectSize().y;
+        const float* t = tints[i];
+        const ImU32 tint = ImGui::ColorConvertFloat4ToU32(ImVec4(t[0], t[1], t[2], t[3]));
+        ImGui::GetWindowDrawList()->AddRectFilled(origin, ImVec2(origin.x + 3.0f * dpi, origin.y + height), tint,
+                                                  style.FrameRounding, ImDrawFlags_RoundCornersLeft);
+        ImGui::PopID();
+    }
+    return changed;
+}
+
 // One editing widget, filling the value column. Returns true when the value changed this frame.
 bool draw_scalar(const TypeDesc& desc, void* value, const FieldInfo* info) {
     ImGui::SetNextItemWidth(-FLT_MIN);
@@ -67,20 +102,22 @@ bool draw_scalar(const TypeDesc& desc, void* value, const FieldInfo* info) {
         return ImGui::DragFloat("##v", static_cast<float*>(value), speed, lo, hi, "%.3f",
                                 ranged ? ImGuiSliderFlags_AlwaysClamp : ImGuiSliderFlags_None);
     }
-    case Kind::Vec2: return ImGui::DragFloat2("##v", &static_cast<vec2*>(value)->x, 0.01f);
+    case Kind::Vec2: return draw_vector(&static_cast<vec2*>(value)->x, 2, 0.01f, 2);
     case Kind::Vec3: {
         auto* v = static_cast<vec3*>(value);
-        return looks_like_colour(info) ? ImGui::ColorEdit3("##v", &v->x) : ImGui::DragFloat3("##v", &v->x, 0.01f);
+        return looks_like_colour(info) ? ImGui::ColorEdit3("##v", &v->x) : draw_vector(&v->x, 3, 0.01f, 2);
     }
     case Kind::Vec4: {
         auto* v = static_cast<vec4*>(value);
-        return looks_like_colour(info) ? ImGui::ColorEdit4("##v", &v->x) : ImGui::DragFloat4("##v", &v->x, 0.01f);
+        return looks_like_colour(info) ? ImGui::ColorEdit4("##v", &v->x) : draw_vector(&v->x, 4, 0.01f, 2);
     }
     case Kind::Quat: {
         // Shown as Euler angles in degrees, which is what people can read.
         auto* q = static_cast<glm::quat*>(value);
         vec3 degrees = glm::degrees(glm::eulerAngles(*q));
-        if (!ImGui::DragFloat3("##v", &degrees.x, 0.5f, 0.0f, 0.0f, "%.1f")) return false;
+        for (int i = 0; i < 3; ++i)
+            if (std::fabs(degrees[i]) < 0.05f) degrees[i] = 0.0f; // no "-0.0" from rounding noise
+        if (!draw_vector(&degrees.x, 3, 0.5f, 1)) return false;
         *q = glm::quat(glm::radians(degrees));
         return true;
     }
