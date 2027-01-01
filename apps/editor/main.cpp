@@ -60,11 +60,13 @@ int main(int argc, char** argv) {
     std::string scene_to_open;
     std::string select_name; // --select NAME starts with that entity selected (handy for screenshots)
     std::string focus_window; // --focus performance brings that panel's tab to the front
+    std::string gizmo_mode;   // --mode translate|rotate|scale starts with that gizmo
     std::vector<std::string> startup_commands; // --run "COMMAND", repeatable: console commands to run once at start-up
     int max_frames = -1;                       // --frames N exits after N frames; used by smoke runs
     for (int i = 1; i < argc; ++i) {
         if (std::strcmp(argv[i], "--run") == 0 && i + 1 < argc) startup_commands.emplace_back(argv[++i]);
         else if (std::strcmp(argv[i], "--focus") == 0 && i + 1 < argc) focus_window = argv[++i];
+        else if (std::strcmp(argv[i], "--mode") == 0 && i + 1 < argc) gizmo_mode = argv[++i];
         else if (std::strcmp(argv[i], "--select") == 0 && i + 1 < argc) select_name = argv[++i];
         else if (std::strcmp(argv[i], "--frames") == 0 && i + 1 < argc) max_frames = std::atoi(argv[++i]);
         else if (std::strcmp(argv[i], "--screenshot") == 0 && i + 1 < argc) screenshot_path = argv[++i];
@@ -196,6 +198,8 @@ int main(int argc, char** argv) {
     }
 
     for (const auto& command : startup_commands) editor.run_command(command);
+    if (gizmo_mode == "rotate") viewport.mode = editor::GizmoMode::rotate;
+    else if (gizmo_mode == "scale") viewport.mode = editor::GizmoMode::scale;
 
     FlyCamera camera;
     camera.position = vec3(3.2f, 2.6f, 4.2f);
@@ -267,7 +271,16 @@ int main(int argc, char** argv) {
         editor::draw_inspector(editor);
         ui::show_performance_panel(frame_history, context.info().name);
         editor::draw_console(editor);
-        editor::draw_viewport(viewport);
+        {
+            const VkExtent2D image = offscreen->extent();
+            const float image_aspect = static_cast<float>(image.width) / static_cast<float>(image.height);
+            const mat4 projection = camera.projection(image_aspect);
+            viewport.has_camera = true;
+            viewport.view_projection = projection * camera.view();
+            viewport.camera_position = camera.position;
+            viewport.focal = std::fabs(projection[1][1]);
+        }
+        editor::draw_viewport(editor, viewport);
 
         // Scene pass, into the viewport image.
         {
@@ -286,7 +299,7 @@ int main(int argc, char** argv) {
 
                 const mat4 model = editor.world.world_matrix(entity);
                 vec3 colour = renderer.colour;
-                if (entity == editor.selected) colour = glm::mix(colour, vec3(1.0f), 0.3f); // until gizmos (2.6)
+                if (entity == editor.selected) colour = glm::mix(colour, vec3(1.0f), 0.3f); // so the selection reads in the image
 
                 for (const auto& [mesh, base_color] : parts) {
                     ScenePush push;

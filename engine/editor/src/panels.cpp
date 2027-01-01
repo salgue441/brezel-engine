@@ -150,21 +150,5 @@ void draw_hierarchy(Editor& editor) {
     ImGui::End();
 }
 
-void draw_viewport(ViewportState& viewport) {
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
-    const std::string title = std::string(ui::icon::eye) + "  Viewport###viewport";
-    if (ImGui::Begin(title.c_str())) {
-        const ImVec2 size = ImGui::GetContentRegionAvail();
-        const ImVec2 scale = ImGui::GetIO().DisplayFramebufferScale;
-        viewport.width = static_cast<u32>(std::max(size.x * scale.x, 1.0f));
-        viewport.height = static_cast<u32>(std::max(size.y * scale.y, 1.0f));
-        if (viewport.texture != 0 && size.x >= 1.0f && size.y >= 1.0f) ImGui::Image(ImTextureRef(viewport.texture), size);
-        viewport.hovered = ImGui::IsWindowHovered(ImGuiHoveredFlags_None);
-    } else {
-        viewport.hovered = false;
-    }
-    ImGui::End();
-    ImGui::PopStyleVar();
-}
 
 } // namespace brezel::editor
