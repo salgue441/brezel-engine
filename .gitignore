@@ -6,3 +6,5 @@ out/
 CMakeUserPresets.json
 *.user
 compile_commands.json
+# Dock layout and window positions written by the sandbox at run time
+brezel_ui.ini

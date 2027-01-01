@@ -5,6 +5,7 @@
 #include "brezel/assets/gltf.hpp"
 #include "brezel/core/math.hpp"
 #include "brezel/scene/fly_camera.hpp"
+#include "brezel/ui/ui.hpp"
 #include "brezel/rhi/context.hpp"
 #include "brezel/rhi/mesh.hpp"
 #include "brezel/rhi/pipeline.hpp"
@@ -231,6 +232,15 @@ int main(int argc, char** argv) {
         suzanne_meshes.emplace_back(std::move(*mesh), primitive.base_color);
     }
 
+    auto ui_result = ui::Ui::create(*window, context, swap, {.font_dir = std::filesystem::path(BREZEL_ASSET_DIR) / "fonts"});
+    if (!ui_result) {
+        BREZEL_ERROR("sandbox", "{}", ui_result.error().message);
+        return 1;
+    }
+    ui::Ui& editor_ui = **ui_result;
+    ui::FrameHistory frame_history;
+    const InputState no_input; // handed to the camera while a text field or other UI owns the keyboard
+
     // Start looking at the scene from above and to the side.
     FlyCamera camera;
     camera.position = vec3(3.2f, 2.6f, 4.2f);
@@ -259,12 +269,14 @@ int main(int argc, char** argv) {
         if (input.pressed(brezel::Key::Escape)) running = false;
 
         // Hold the right mouse button to look around; the cursor is captured while you do.
-        const bool want_look = input.down(MouseButton::Right);
+        // A drag that starts on a panel belongs to the UI, so only start looking when the mouse is over the 3D view.
+        const bool want_look = input.down(MouseButton::Right) && (looking || !editor_ui.wants_mouse());
         if (want_look != looking) {
             looking = want_look;
             window->set_relative_mouse(looking);
         }
-        camera.update(input, static_cast<float>(dt), looking);
+        camera.update(editor_ui.wants_keyboard() ? no_input : input, static_cast<float>(dt), looking);
+        frame_history.push(static_cast<float>(dt * 1000.0));
         if (verbose && input.pressed(brezel::MouseButton::Left))
             BREZEL_INFO("sandbox", "click at {:.0f}, {:.0f}", input.mouse_x(), input.mouse_y());
 
@@ -302,6 +314,9 @@ int main(int argc, char** argv) {
                 mesh.draw(target->cmd);
             };
 
+            editor_ui.begin_frame();
+            ui::show_performance_panel(frame_history, context.info().name);
+
             swap.begin_rendering(*target, {0.01f, 0.014f, 0.025f, 1.0f});
             pipeline->bind(target->cmd);
             // Drawn near to far-ish on purpose mixed up: the depth buffer, not the order, decides what is visible.
@@ -309,6 +324,10 @@ int main(int argc, char** argv) {
             draw(*ground, vec3(0.0f), 1.0f, 0.0f, vec3(0.16f, 0.2f, 0.3f));
             for (const auto& [mesh, base_color] : suzanne_meshes)
                 draw(mesh, vec3(0.0f, 0.85f, 0.0f), 0.65f, t * 0.8f, vec3(base_color) * vec3(0.95f, 0.8f, 0.7f));
+            swap.end_rendering(*target);
+
+            swap.begin_overlay(*target);
+            editor_ui.render(*target);
             swap.end_rendering(*target);
 
             if (!screenshot_path.empty() && max_frames >= 0 && frame >= max_frames) swap.request_capture();

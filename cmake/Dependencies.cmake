@@ -73,6 +73,14 @@ FetchContent_Declare(tinygltf
     SYSTEM)
 FetchContent_MakeAvailable(tinygltf)
 
+# Dear ImGui, docking branch: only downloaded here; engine/ui compiles the core and the SDL3 and Vulkan backends.
+FetchContent_Declare(imgui
+    GIT_REPOSITORY https://github.com/ocornut/imgui.git
+    GIT_TAG v1.93.1-docking
+    GIT_SHALLOW TRUE
+    SOURCE_SUBDIR brezel-no-cmake)
+FetchContent_MakeAvailable(imgui)
+
 FetchContent_MakeAvailable(SDL3)
 
 # DXC compiles HLSL to SPIR-V. The copy in the Windows SDK is built without SPIR-V output, so fetch the official

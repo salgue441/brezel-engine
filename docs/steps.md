@@ -19,7 +19,7 @@ The roadmap's milestones broken into steps small enough to finish and commit one
 - [x] 1.4 DXC shader compile and shader hot reload (compiled at run time by the fetched official DXC; precompiling to .spv for shipping builds is deferred; hot reload watches only the shader file, not its includes)
 - [x] 1.5 Triangle, then indexed mesh with depth buffer (reverse-Z) (went straight to indexed meshes: cubes and a plane, lit by one directional light through push constants; checked by a captured frame from `sandbox --screenshot`)
 - [x] 1.6 glTF loading, basic lit material, fly camera (tinygltf rather than fastgltf, for a simpler build; materials are a base colour only, textures arrive with the material system in M2; the camera is in `engine/scene`, hold the right mouse button to look)
-- [ ] 1.7 UI U0: ImGui docking with stock backend, theme tokens, custom font and icons, frame-time panel
+- [x] 1.7 UI U0: ImGui docking with stock backend, theme tokens, custom font and icons, frame-time panel (`engine/ui`; the borderless window from the U0 plan and hot-reloaded `theme.json` are not done yet: tokens are a C++ struct for now, and the window keeps its OS frame)
 
 ## M2: World and editor shell
 - [ ] 2.1 Job system

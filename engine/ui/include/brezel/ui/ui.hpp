@@ -1,0 +1,59 @@
+#pragma once
+
+#include "brezel/core/error.hpp"
+#include "brezel/rhi/swapchain.hpp"
+#include "brezel/ui/frame_history.hpp"
+#include "brezel/ui/theme.hpp"
+
+#include <filesystem>
+#include <memory>
+#include <string>
+#include <string_view>
+
+namespace brezel {
+class Window;
+namespace rhi {
+class Context;
+}
+} // namespace brezel
+
+namespace brezel::ui {
+
+struct UiDesc {
+    std::filesystem::path font_dir;     // contains Inter.ttf and Phosphor.ttf; missing fonts fall back to ImGui's default
+    std::filesystem::path layout_file = "brezel_ui.ini"; // where dock layout and window positions are remembered
+    Theme theme;
+};
+
+// The editor UI: Dear ImGui (docking) behind our own interface, with our theme and fonts. Editor code talks to this
+// class and the functions below, not to ImGui directly (docs/ui.md). Must be destroyed before the Swapchain and Context.
+class Ui {
+public:
+    static Result<std::unique_ptr<Ui>> create(Window& window, const rhi::Context& context, const rhi::Swapchain& swapchain,
+                                              const UiDesc& desc);
+    Ui(const Ui&) = delete;
+    Ui& operator=(const Ui&) = delete;
+    ~Ui();
+
+    // Starts a UI frame and a full-window dock space whose centre stays transparent so the 3D view shows through.
+    void begin_frame();
+    // Finishes the UI frame and draws it. Call between Swapchain::begin_overlay() and end_rendering().
+    void render(const rhi::FrameTarget& target);
+
+    // True when the UI wants the input, so the 3D view should ignore it this frame.
+    bool wants_mouse() const;
+    bool wants_keyboard() const;
+
+private:
+    Ui() = default;
+
+    std::string layout_file_; // ImGui keeps the pointer, so it must live as long as the context
+    VkFormat color_format_ = VK_FORMAT_UNDEFINED;
+    Window* window_ = nullptr;
+    bool backends_ready_ = false;
+};
+
+// Panels. Each draws one dockable window and must be called between begin_frame() and render().
+void show_performance_panel(const FrameHistory& history, std::string_view gpu_name);
+
+} // namespace brezel::ui
