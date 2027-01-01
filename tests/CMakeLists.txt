@@ -10,6 +10,7 @@ add_executable(brezel_tests
     platform/input_test.cpp
     reflect/reflect_test.cpp
     scene/fly_camera_test.cpp
+    world/scene_io_test.cpp
     world/world_test.cpp
     main.cpp)
 target_link_libraries(brezel_tests PRIVATE brezel::platform brezel::scene brezel::assets brezel::reflect
