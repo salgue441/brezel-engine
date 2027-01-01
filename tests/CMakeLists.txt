@@ -7,6 +7,7 @@ add_executable(brezel_tests
     core/log_test.cpp
     core/math_test.cpp
     editor/editor_test.cpp
+    editor/gizmo_test.cpp
     platform/clock_test.cpp
     platform/input_test.cpp
     reflect/reflect_test.cpp

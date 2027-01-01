@@ -2,6 +2,7 @@ add_library(brezel_editor
     src/console.cpp
     src/console_panel.cpp
     src/editor.cpp
+    src/gizmo.cpp
     src/inspector.cpp
     src/panels.cpp)
 add_library(brezel::editor ALIAS brezel_editor)
