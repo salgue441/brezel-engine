@@ -83,6 +83,14 @@ FetchContent_Declare(nlohmann_json
     SYSTEM)
 FetchContent_MakeAvailable(nlohmann_json)
 
+# EnTT: the entity-component registry behind World.
+FetchContent_Declare(EnTT
+    GIT_REPOSITORY https://github.com/skypjack/entt.git
+    GIT_TAG v3.16.0
+    GIT_SHALLOW TRUE
+    SYSTEM)
+FetchContent_MakeAvailable(EnTT)
+
 # Dear ImGui, docking branch: only downloaded here; engine/ui compiles the core and the SDL3 and Vulkan backends.
 FetchContent_Declare(imgui
     GIT_REPOSITORY https://github.com/ocornut/imgui.git
