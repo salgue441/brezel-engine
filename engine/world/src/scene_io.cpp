@@ -30,7 +30,7 @@ reflect::TypeDesc struct_desc(const reflect::TypeInfo& type) {
 
 ComponentRegistry default_components() {
     ComponentRegistry registry;
-    registry.add<Transform>();
+    registry.add<Transform>(/*removable=*/false);
     return registry;
 }
 

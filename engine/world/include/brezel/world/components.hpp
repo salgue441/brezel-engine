@@ -31,13 +31,17 @@ public:
         const reflect::TypeInfo* type;
         const void* (*get)(const entt::registry&, Entity);  // null when the entity lacks it
         void* (*add)(entt::registry&, Entity);              // adds (or resets) and returns the component
+        void (*remove)(entt::registry&, Entity);
+        bool removable;                                     // false for components every entity must keep (Transform)
     };
 
-    template <class C> void add() {
+    template <class C> void add(bool removable = true) {
         Entry entry;
         entry.type = &reflect::type_info<C>();
         entry.get = [](const entt::registry& r, Entity e) -> const void* { return r.try_get<C>(e); };
         entry.add = [](entt::registry& r, Entity e) -> void* { return &r.emplace_or_replace<C>(e); };
+        entry.remove = [](entt::registry& r, Entity e) { r.remove<C>(e); };
+        entry.removable = removable;
         entries_.push_back(entry);
     }
 
