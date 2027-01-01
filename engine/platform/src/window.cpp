@@ -138,6 +138,8 @@ float Window::content_scale() const { return SDL_GetWindowDisplayScale(window_);
 
 void Window::set_title(const std::string& title) { SDL_SetWindowTitle(window_, title.c_str()); }
 
+void Window::set_relative_mouse(bool enabled) { SDL_SetWindowRelativeMouseMode(window_, enabled); }
+
 std::vector<const char*> Window::vulkan_instance_extensions() const {
     Uint32 count = 0;
     const char* const* names = SDL_Vulkan_GetInstanceExtensions(&count);
