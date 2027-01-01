@@ -27,6 +27,9 @@ struct Transform {
     vec3 scale{1.0f};
 
     mat4 matrix() const;
+
+    // Splits a matrix made of translation, rotation and scale. Shear cannot be represented and is dropped.
+    static Transform from_matrix(const mat4& m);
 };
 
 // Maintained by World; do not edit directly, use World::set_parent.
@@ -46,17 +49,18 @@ public:
     bool valid(Entity entity) const { return registry_.valid(entity); }
     usize size() const { return registry_.view<const Relationship>().size(); } // every entity has one
 
-    // Moves `child` under `parent` (null_entity makes it a root), as the last child. The local transform is kept, so
-    // the child's world position changes. Returns false, changing nothing, for an invalid entity or when it would make
-    // an entity its own ancestor.
-    bool set_parent(Entity child, Entity parent);
+    // Moves `child` under `parent` (null_entity makes it a root), as the last child. By default the local transform is
+    // kept, so the child's world position changes. With keep_world the local transform is recomputed so the child stays
+    // where it is (exact unless a rotated parent has non-uniform scale, which would need shear). Returns false, changing
+    // nothing, for an invalid entity or when it would make an entity its own ancestor.
+    bool set_parent(Entity child, Entity parent, bool keep_world = false);
 
     Entity parent(Entity entity) const { return registry_.get<Relationship>(entity).parent; }
     std::span<const Entity> children(Entity entity) const { return registry_.get<Relationship>(entity).children; }
     bool is_ancestor(Entity ancestor, Entity entity) const; // true when `ancestor` is above `entity`
 
-    // Entities without a parent, oldest first. After entities have been destroyed the order is not guaranteed.
-    std::vector<Entity> roots() const;
+    // Entities without a parent, in display order (creation order, then as reparented).
+    std::span<const Entity> roots() const { return roots_; }
 
     mat4 world_matrix(Entity entity) const;
 
@@ -72,7 +76,10 @@ public:
     template <class C> bool has(Entity e) const { return registry_.all_of<C>(e); }
 
 private:
+    void detach(Entity child); // removes it from its parent's children, or from roots_
+
     entt::registry registry_;
+    std::vector<Entity> roots_;
 };
 
 } // namespace brezel
