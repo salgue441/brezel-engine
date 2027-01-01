@@ -22,7 +22,7 @@ The roadmap's milestones broken into steps small enough to finish and commit one
 - [x] 1.7 UI U0: ImGui docking with stock backend, theme tokens, custom font and icons, frame-time panel (`engine/ui`; the borderless window from the U0 plan and hot-reloaded `theme.json` are not done yet: tokens are a C++ struct for now, and the window keeps its OS frame)
 
 ## M2: World and editor shell
-- [ ] 2.1 Job system
+- [x] 2.1 Job system (one shared queue, waiting threads run jobs; per-thread queues with stealing only if a profile asks for it)
 - [ ] 2.2 Reflection (macros) and serialisation (text)
 - [ ] 2.3 `World` (EnTT), transforms and hierarchy
 - [ ] 2.4 Scene save and load
