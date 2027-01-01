@@ -10,6 +10,8 @@ function(brezel_target_warnings target)
         endif()
     else()
         target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic -Wshadow -Wconversion)
+        # Vulkan structs are initialised as `VkFoo x{VK_STRUCTURE_TYPE_FOO}`, leaving the rest zeroed on purpose.
+        target_compile_options(${target} PRIVATE -Wno-missing-field-initializers)
         if(BREZEL_WARNINGS_AS_ERRORS)
             target_compile_options(${target} PRIVATE -Werror)
         endif()
