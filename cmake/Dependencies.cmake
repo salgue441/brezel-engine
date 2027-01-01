@@ -41,4 +41,12 @@ FetchContent_MakeAvailable(Vulkan-Headers)
 FetchContent_MakeAvailable(volk)
 target_link_libraries(volk PUBLIC Vulkan::Headers)
 
+# Vulkan Memory Allocator is a single header; only download it (its own CMake adds nothing we need).
+FetchContent_Declare(vma
+    GIT_REPOSITORY https://github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator.git
+    GIT_TAG v3.2.1
+    GIT_SHALLOW TRUE
+    SOURCE_SUBDIR brezel-no-cmake)
+FetchContent_MakeAvailable(vma)
+
 FetchContent_MakeAvailable(SDL3)

@@ -43,6 +43,8 @@ public:
     VkQueue graphics_queue() const { return graphics_queue_; }
     u32 graphics_family() const { return graphics_family_; }
     const DeviceInfo& info() const { return info_; }
+    // The VmaAllocator, type-erased so this header needs no allocator include. Used by resources.cpp.
+    void* allocator() const { return allocator_; }
 
 private:
     Context(const Window& window) : window_(window) {}
@@ -54,6 +56,7 @@ private:
     VkPhysicalDevice physical_device_ = VK_NULL_HANDLE;
     VkDevice device_ = VK_NULL_HANDLE;
     VkQueue graphics_queue_ = VK_NULL_HANDLE;
+    void* allocator_ = nullptr;
     u32 graphics_family_ = 0;
     DeviceInfo info_;
 };

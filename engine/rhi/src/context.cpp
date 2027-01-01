@@ -3,6 +3,9 @@
 #include "brezel/core/log.hpp"
 #include "brezel/platform/window.hpp"
 
+#define VMA_IMPLEMENTATION
+#include "vma.hpp"
+
 #include <algorithm>
 #include <array>
 #include <cstring>
@@ -237,6 +240,20 @@ Result<std::unique_ptr<Context>> Context::create(const Window& window, const Con
     volkLoadDevice(ctx->device_);
     vkGetDeviceQueue(ctx->device_, ctx->graphics_family_, 0, &ctx->graphics_queue_);
 
+    VmaVulkanFunctions functions{};
+    functions.vkGetInstanceProcAddr = vkGetInstanceProcAddr;
+    functions.vkGetDeviceProcAddr = vkGetDeviceProcAddr;
+    VmaAllocatorCreateInfo allocator_info{};
+    allocator_info.physicalDevice = ctx->physical_device_;
+    allocator_info.device = ctx->device_;
+    allocator_info.instance = ctx->instance_;
+    allocator_info.vulkanApiVersion = VK_API_VERSION_1_3;
+    allocator_info.pVulkanFunctions = &functions;
+    VmaAllocator allocator = nullptr;
+    if (const VkResult r = vmaCreateAllocator(&allocator_info, &allocator); r != VK_SUCCESS)
+        return fail(std::format("vmaCreateAllocator failed ({})", static_cast<int>(r)));
+    ctx->allocator_ = allocator;
+
     BREZEL_INFO("rhi", "GPU: {} (Vulkan {}.{}.{}, {}, bindless {}, validation {})", ctx->info_.name,
                 VK_API_VERSION_MAJOR(props.apiVersion), VK_API_VERSION_MINOR(props.apiVersion),
                 VK_API_VERSION_PATCH(props.apiVersion), ctx->info_.discrete ? "discrete" : "integrated",
@@ -247,6 +264,7 @@ Result<std::unique_ptr<Context>> Context::create(const Window& window, const Con
 Context::~Context() {
     if (device_) {
         vkDeviceWaitIdle(device_);
+        if (allocator_) vmaDestroyAllocator(static_cast<VmaAllocator>(allocator_));
         vkDestroyDevice(device_, nullptr);
     }
     if (surface_) window_.destroy_vulkan_surface(instance_, reinterpret_cast<u64>(surface_));
