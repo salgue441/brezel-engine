@@ -23,7 +23,7 @@ The roadmap's milestones broken into steps small enough to finish and commit one
 
 ## M2: World and editor shell
 - [x] 2.1 Job system (one shared queue, waiting threads run jobs; per-thread queues with stealing only if a profile asks for it)
-- [ ] 2.2 Reflection (macros) and serialisation (text)
+- [x] 2.2 Reflection (macros and a builder) and serialisation (JSON text; enums by name, attributes for the inspector; components are created by name in 2.3)
 - [ ] 2.3 `World` (EnTT), transforms and hierarchy
 - [ ] 2.4 Scene save and load
 - [ ] 2.5 Editor app: dock layout, viewport host, hierarchy, inspector, console
