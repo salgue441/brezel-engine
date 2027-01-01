@@ -3,6 +3,7 @@ add_executable(brezel_tests
     core/arena_test.cpp
     core/handle_test.cpp
     core/error_test.cpp
+    core/jobs_test.cpp
     core/log_test.cpp
     core/math_test.cpp
     platform/clock_test.cpp
